@@ -56,12 +56,11 @@ class World:
             if token not in ("user", "admin"):
                 return httpx.Response(401)
             return httpx.Response(200, json={"id": token})
-        if path == "/rest/v1/profiles" and request.method == "PATCH":
-            self.calls.append((f"{token}:profiles", json.loads(request.content)))
-            return httpx.Response(200, json=[])
-        if path == "/rest/v1/profiles" and "followers" in request.url.params["select"]:
-            row = {"handle": "maya", "followers": {"tiktok": 5, "youtube": 1}}
-            return httpx.Response(200, json=[row])
+        if path == "/rest/v1/profiles" and "handle" in request.url.params["select"]:
+            return httpx.Response(200, json=[{"handle": "maya"}])
+        if path == "/rest/v1/linked_channels" and request.method == "POST":
+            self.calls.append((f"{token}:linked_channels", json.loads(request.content)))
+            return httpx.Response(201, json=[{}])
         if host == "www.googleapis.com":
             about = {"title": "Maya", "description": self.channel_about}
             numbers = {"subscriberCount": "1300"}
@@ -286,21 +285,25 @@ def test_other_peoples_files_and_posts_by_children_are_refused(
 
 
 def test_a_channel_needs_proof_before_its_count_is_trusted(api: TestClient, world: World) -> None:
+    link = "/v1/kit/channels/youtube"
     body = {"channel": "https://www.youtube.com/@mayafilms"}
     for about in ("Films", "http://localhost:3000/c/maya_2"):
         world.channel_about = about
-        refused = api.post("/v1/kit/youtube", json=body, headers=signed_in())
+        refused = api.post(link, json=body, headers=signed_in())
         assert refused.status_code == 409
         assert "/c/maya" in refused.json()["detail"]
     assert world.calls == []
     world.channel_about = "Films. http://localhost:3000/c/Maya"
-    linked = api.post("/v1/kit/youtube", json=body, headers=signed_in())
-    assert linked.json() == {"name": "Maya", "followers": 1300}
+    linked = api.post(link, json=body, headers=signed_in())
+    assert linked.json() == {"title": "Maya", "followers": 1300}
     [(who, row)] = world.calls
-    assert who == "service:profiles"
-    assert (row["youtube_id"], row["followers"]) == ("UC1", {"tiktok": 5, "youtube": 1300})
-    assert api.delete("/v1/kit/youtube", headers=signed_in()).status_code == 204
-    assert world.calls[-1][1]["followers"] == {"tiktok": 5}
+    assert who == "service:linked_channels"
+    assert (row["user_id"], row["channel_id"], row["followers"]) == ("user", "UC1", 1300)
+    assert api.delete(link, headers=signed_in()).status_code == 204
+    assert api.post("/v1/kit/channels/myspace", json=body, headers=signed_in()).status_code == 422
+    # Instagram has no key in this set-up, so it is honestly not available.
+    other = api.post("/v1/kit/channels/instagram", json=body, headers=signed_in())
+    assert other.status_code == 503
 
 
 def test_pay_runs_need_an_hr_role(api: TestClient) -> None:

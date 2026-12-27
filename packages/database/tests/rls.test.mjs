@@ -108,7 +108,7 @@ test('only the intended functions and tables are open to clients', () =>
         and has_function_privilege('authenticated', p.oid, 'execute') order by 1`);
     assert.deepEqual(fns.map((r) => r.proname),
       ['acknowledge_notification', 'answer_application', 'apply_to_deal', 'bill_share',
-        'can_use_location', 'claim_pass', 'consume_ai_request', 'create_family_code', 'deliver_deal',
+        'can_use_location', 'check_second_step', 'claim_pass', 'consume_ai_request', 'create_family_code', 'deliver_deal',
         'drop_push_token', 'executive_days', 'executive_now', 'export_my_data', 'find_people',
         'get_employee_pii', 'join_family', 'live_checkins', 'live_offers', 'mark_active',
         'mark_notification_read', 'media_kit', 'my_team', 'open_deals', 'partner_applicants', 'partner_report',
@@ -116,7 +116,7 @@ test('only the intended functions and tables are open to clients', () =>
         'start_payment', 'support_staff']);
     const open = await q(`select p.proname from pg_proc p where p.pronamespace = 'public'::regnamespace
       and has_function_privilege('anon', p.oid, 'execute') order by 1`);
-    assert.deepEqual(open.map((r) => r.proname), ['bill_share', 'media_kit']);
+    assert.deepEqual(open.map((r) => r.proname), ['bill_share', 'check_second_step', 'media_kit']);
     const anon = await q(`select distinct table_name from information_schema.role_table_grants
       where grantee = 'anon' and table_schema = 'public'`);
     assert.deepEqual(anon.map((r) => r.table_name), ['system_configs']);
@@ -709,22 +709,53 @@ test('a media kit is public only for adults who switched it on', () =>
 
 test('a checked follower count cannot be typed over, and is refreshed daily', () =>
   scenario(async ({ as, server, q, denied }) => {
+    const row = `insert into public.linked_channels (user_id, network, channel_id, handle, title, followers)`;
     await as(U.alice);
-    await denied(`update public.profiles set youtube_id = 'UC1' where id = '${U.alice}'`);
-    await denied('select * from public.claim_channels(5)');
+    await q(`update public.profiles set handle = 'alice_films', media_kit_public = true where id = '${U.alice}'`);
+    await denied(`${row} values ('${U.alice}', 'youtube', 'UC1', 'a', 'A', 9)`);
+    await denied(`select * from public.claim_channels('youtube', 5)`);
     await server();
-    await q(`update public.profiles set handle = 'alice_films', media_kit_public = true, youtube_id = 'UC1',
-             youtube_at = now(), followers = '{"youtube": 1300}' where id = '${U.alice}'`);
+    await q(`${row} values ('${U.alice}', 'youtube', 'UC1', 'a', 'A', 1300)`);
+    await denied(`${row} values ('${U.bob}', 'youtube', 'UC1', 'a', 'A', 1300)`, /duplicate key/);
     await as(U.alice);
     await q(`update public.profiles set followers = '{"youtube": 9000000, "tiktok": 50}' where id = '${U.alice}'`);
+    await as(U.bob);
+    assert.equal((await q('select * from public.linked_channels')).length, 0);
     await as(null);
-    const [kit] = await q(`select followers, checked from public.media_kit('alice_films')`);
-    assert.deepEqual([kit.followers, kit.checked], [{ youtube: 1300, tiktok: 50 }, ['youtube']]);
+    const kit = async () => (await q(`select followers, checked from public.media_kit('alice_films')`))[0];
+    assert.deepEqual(await kit(), { followers: { youtube: 1300, tiktok: 50 }, checked: ['youtube'] });
     await server();
-    assert.equal((await q('select * from public.claim_channels(5)')).length, 0);
-    await q(`update public.profiles set youtube_at = now() - interval '2 days' where id = '${U.alice}'`);
-    assert.equal((await q('select * from public.claim_channels(5)')).length, 1);
-    assert.equal((await q('select * from public.claim_channels(5)')).length, 0, 'claimed once');
+    assert.equal((await q(`select * from public.claim_channels('youtube', 5)`)).length, 0);
+    await q(`update public.linked_channels set checked_at = now() - interval '2 days'`);
+    assert.equal((await q(`select * from public.claim_channels('instagram', 5)`)).length, 0);
+    assert.equal((await q(`select * from public.claim_channels('youtube', 5)`)).length, 1);
+    assert.equal((await q(`select * from public.claim_channels('youtube', 5)`)).length, 0, 'claimed once');
+    await as(U.alice);
+    assert.equal((await q('select public.export_my_data() d'))[0].d.linked_channels.length, 1);
+    await server();
+    await q('delete from public.linked_channels');
+    assert.deepEqual(await kit(), { followers: { tiktok: 50 }, checked: [] });
+  }));
+
+test('a password alone is not enough once two-step sign-in is on', () =>
+  scenario(async ({ as, server, q, denied }) => {
+    const check = 'select public.check_second_step()';
+    await as(U.alice);
+    await q(check);
+    await server();
+    await q(`insert into auth.mfa_factors (user_id, status) values ('${U.alice}', 'unverified')`);
+    await as(U.alice);
+    await q(check);
+    await server();
+    await q(`update auth.mfa_factors set status = 'verified'`);
+    await as(U.alice);
+    await denied(check, /authenticator app/);
+    await as(U.alice, { aal: 'aal2' });
+    await q(check);
+    await as(U.bob);
+    await q(check);
+    await as(null);
+    await q(check);
   }));
 
 test('late incidents and high AI spend raise one alert each', () =>

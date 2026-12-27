@@ -53,9 +53,10 @@ function condition(column, text) {
 /** Runs work with one person's rights, or the server's. */
 function as(who, work) {
   return db.transaction(async (tx) => {
-    const claims = who.sub ? JSON.stringify({ sub: who.sub, aal: 'aal1' }) : '';
+    const claims = who.sub ? JSON.stringify({ sub: who.sub, aal: who.aal }) : '';
     await tx.query(`select set_config('request.jwt.claims', $1, true)`, [claims]);
     await tx.exec(`set local role ${who.role}`);
+    if (who.role === 'authenticated') await tx.query('select public.check_second_step()');
     return work(async (sql) => (await tx.query(sql)).rows);
   });
 }
@@ -89,7 +90,7 @@ async function table(who, method, target, params, body, prefer) {
     else {
       const key = params.get('on_conflict');
       const updates = Object.keys(list[0]).map((c) => `${name(c)} = excluded.${name(c)}`);
-      sql = `insert into ${from} (${columns}) ${source}${key ? ` on conflict (${name(key)}) do update set ${updates}` : ''}`;
+      sql = `insert into ${from} (${columns}) ${source}${key ? ` on conflict (${key.split(',').map(name).join(', ')}) do update set ${updates}` : ''}`;
     }
   }
   if (!prefer.includes('return=representation')) {
@@ -117,15 +118,16 @@ async function call(who, target, args) {
 }
 
 /** Makes a session. The token only names the person, which is why this is not for real use. */
-function session(user) {
+function session(user, aal = 'aal1') {
   const part = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
   const expires = Math.floor(Date.now() / 1000) + 86_400;
-  const token = `${part({ alg: 'HS256', typ: 'JWT' })}.${part({ sub: user.id, exp: expires, aal: 'aal1', session_id: randomUUID() })}.c2ln`;
-  return { access_token: token, token_type: 'bearer', expires_in: 86_400, expires_at: expires, refresh_token: user.id, user: shown(user) };
+  const token = `${part({ alg: 'HS256', typ: 'JWT' })}.${part({ sub: user.id, exp: expires, aal, amr: [], session_id: randomUUID() })}.c2ln`;
+  return { access_token: token, token_type: 'bearer', expires_in: 86_400, expires_at: expires, refresh_token: `${user.id} ${aal}`, user: shown(user) };
 }
-const shown = (user) => ({ id: user.id, email: user.email, aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, factors: [], created_at: '2026-01-01T00:00:00Z' });
-const byEmail = async (email) => (await db.query('select id, email from auth.users where email = $1', [email.toLowerCase()])).rows[0];
-const byId = async (id) => (await db.query('select id, email from auth.users where id = $1', [id])).rows[0];
+const shown = (user) => ({ id: user.id, email: user.email, aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, factors: (user.factors ?? []).map((f) => ({ ...f, factor_type: 'totp' })), created_at: '2026-01-01T00:00:00Z' });
+const FIND = `select u.id, u.email, (select json_agg(json_build_object('id', f.id, 'status', f.status)) from auth.mfa_factors f where f.user_id = u.id) factors from auth.users u`;
+const byEmail = async (email) => (await db.query(`${FIND} where u.email = $1`, [email.toLowerCase()])).rows[0];
+const byId = async (id) => (await db.query(`${FIND} where u.id = $1`, [id])).rows[0];
 const refuse = (status, code, msg) => ({ status, body: { code, error_code: code, msg } });
 
 /** Sign-up, sign-in and account deletion. */
@@ -138,9 +140,10 @@ async function auth(path, method, params, body, who) {
     return { status: 200, body: session(user) };
   }
   if (path === 'token') {
-    const user = params.get('grant_type') === 'refresh_token' ? await byId(body.refresh_token) : await byEmail(body.email);
+    const [id, level] = (body.refresh_token ?? '').split(' ');
+    const user = id ? await byId(id) : await byEmail(body.email);
     const right = params.get('grant_type') === 'refresh_token' || body.password === (passwords.get(body.email?.toLowerCase()) ?? PASSWORD);
-    return user && right ? { status: 200, body: session(user) } : refuse(400, 'invalid_credentials', 'Invalid login credentials');
+    return user && right ? { status: 200, body: session(user, level) } : refuse(400, 'invalid_credentials', 'Invalid login credentials');
   }
   if (path === 'otp') return { status: 200, body: {} };
   if (path === 'verify') {
@@ -150,6 +153,21 @@ async function auth(path, method, params, body, who) {
   if (path === 'user') {
     const user = who.sub && (await byId(who.sub));
     return user ? { status: 200, body: shown(user) } : refuse(401, 'no_authorization', 'Sign in');
+  }
+  // Two-step sign-in. The demo accepts 123456 as every code.
+  if (path === 'factors' && who.sub) {
+    const [factor] = (await db.query('insert into auth.mfa_factors (user_id) values ($1) returning id', [who.sub])).rows;
+    const picture = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90 90"><text x="12" y="50" font-size="14">Demo code</text></svg>';
+    return { status: 200, body: { id: factor.id, type: 'totp', totp: { qr_code: picture, secret: 'DEMOSECRET234567', uri: 'otpauth://totp/RoamCut?secret=DEMOSECRET234567&issuer=RoamCut' } } };
+  }
+  const [, factorId, step] = /^factors\/([0-9a-f-]+)(?:\/(challenge|verify))?$/.exec(path) ?? [];
+  if (factorId && who.sub) {
+    const mine = [factorId, who.sub];
+    if (method === 'DELETE') await db.query('delete from auth.mfa_factors where id = $1 and user_id = $2', mine);
+    if (method === 'DELETE' || step === 'challenge') return { status: 200, body: { id: factorId, type: 'totp', expires_at: Math.floor(Date.now() / 1000) + 300 } };
+    if (body.code !== '123456') return refuse(422, 'mfa_verification_failed', 'Invalid TOTP code entered');
+    await db.query("update auth.mfa_factors set status = 'verified' where id = $1 and user_id = $2", mine);
+    return { status: 200, body: session(await byId(who.sub), 'aal2') };
   }
   if (path === 'logout') return { status: 204 };
   if (path.startsWith('admin/users/') && method === 'DELETE' && who.role === 'service_role') {
@@ -179,7 +197,10 @@ http.createServer(async (request, response) => {
   const url = new URL(request.url, 'http://demo');
   const token = (request.headers.authorization ?? '').replace('Bearer ', '');
   let who = { role: token === 'demo-service' ? 'service_role' : 'anon' };
-  try { who = { role: 'authenticated', sub: JSON.parse(Buffer.from(token.split('.')[1], 'base64url')).sub }; } catch { /* signed out */ }
+  try {
+    const { sub, aal } = JSON.parse(Buffer.from(token.split('.')[1], 'base64url'));
+    who = { role: 'authenticated', sub, aal };
+  } catch { /* signed out */ }
   let answer;
   const headers = {};
   try {

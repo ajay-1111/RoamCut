@@ -1,12 +1,14 @@
 # RoamCut. Author: Ajay Reddy Gopu
 """Facts, scripts, uploads and clip editing."""
 
+import asyncio
 from datetime import date
 from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
+from roamcut_api.core.beats import Style, make_beat
 from roamcut_api.core.stories import Scene, look_around, look_up, write_story
 from roamcut_api.core.video import plan_cut
 from roamcut_api.providers.ports import Cut, FilesPort, VideoPort
@@ -48,6 +50,9 @@ class CutRequest(BaseModel):
     caption: str | None = Field(default=None, max_length=120)
     muted: bool = False
     bpm: int | None = Field(default=None, ge=40, le=220)
+    # One of RoamCut's own beats, played at the script's tempo when there is one.
+    beat: Style | None = None
+    beat_bpm: int | None = Field(default=None, ge=60, le=180)
 
 
 async def edit_clip(services: Services, video: bytes, cut: Cut) -> bytes:
@@ -127,8 +132,11 @@ async def file_link(key: str, person: PersonDep, services: ServicesDep) -> dict[
 @router.post("/v1/clips/edit")
 async def edit(body: CutRequest, person: PersonDep, services: ServicesDep) -> dict[str, Any]:
     """Trim and caption a clip. The original stays as it was."""
+    beat = None
+    if body.beat:
+        beat = await asyncio.to_thread(make_beat, body.beat, body.beat_bpm)
     try:
-        cut = plan_cut(body.start, body.end, body.caption, body.muted, body.bpm)
+        cut = plan_cut(body.start, body.end, body.caption, body.muted, body.bpm, beat)
     except ValueError as error:
         raise HTTPException(422, str(error)) from error
     result = await edit_clip(services, await services.own_file(person, body.key, "clip"), cut)

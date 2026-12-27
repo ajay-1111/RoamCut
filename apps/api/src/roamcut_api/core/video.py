@@ -13,6 +13,7 @@ def plan_cut(
     caption: str | None = None,
     muted: bool = False,
     bpm: int | None = None,
+    beat: bytes | None = None,
 ) -> Cut:
     """Work out a cut. With a tempo, it ends on the last whole bar so music loops cleanly."""
     seconds = min(end - start, LONGEST_CLIP)
@@ -21,4 +22,4 @@ def plan_cut(
         seconds = max(int(seconds / bar + 1e-6), 1) * bar if seconds >= bar else seconds
     if start < 0 or seconds < 0.5:
         raise ValueError("Keep at least half a second")
-    return Cut(start, round(seconds, 3), (caption or "").strip() or None, muted)
+    return Cut(start, round(seconds, 3), (caption or "").strip() or None, muted, beat)

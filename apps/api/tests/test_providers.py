@@ -293,9 +293,33 @@ async def test_youtube_counts() -> None:
         items = [{"id": i, "snippet": {"title": "Films"}, "statistics": n} for i, n in names]
         return httpx.Response(200, json={"items": items})
 
-    found = await registry(handler).run("social", lambda p: p.read(["UC1", "UC2"]))
+    known = [("UC1", "a"), ("UC2", "b")]
+    found = await registry(handler).run("youtube", lambda p: p.read(known))
     assert [c.followers for c in found] == [1200, None]
-    assert await registry(ok({})).run("social", lambda p: p.find("nobody")) is None
+    assert await registry(ok({})).run("youtube", lambda p: p.find("nobody")) is None
+
+
+async def test_instagram_counts() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert "secret" not in request.url.params["fields"]
+        assert "access_token" not in request.url.params, "the token must not reach any log"
+        if "(gone)" in request.url.params["fields"]:
+            return httpx.Response(400, json={"error": {"code": 110}})
+        if "(broken)" in request.url.params["fields"]:
+            return httpx.Response(400, json={"error": {"code": 190}})
+        about = {"id": "9", "username": "maya", "website": "https://x.test/c/maya"}
+        return httpx.Response(200, json={"business_discovery": {**about, "followers_count": 70}})
+
+    reg = registry(handler)
+    found = await reg.run("instagram", lambda p: p.find("maya"))
+    assert (found.followers, found.title) == (70, "maya")
+    assert "/c/maya" in found.about
+    assert await reg.run("instagram", lambda p: p.find("gone")) is None
+    assert await reg.run("instagram", lambda p: p.find("a){id}")) is None
+    # The name now belongs to a different account, so it no longer counts.
+    assert await reg.run("instagram", lambda p: p.read([("8", "maya"), ("7", "gone")])) == []
+    with pytest.raises(ProviderRejected):
+        await reg.run("instagram", lambda p: p.find("broken"))
 
 
 async def test_exchange_rates() -> None:

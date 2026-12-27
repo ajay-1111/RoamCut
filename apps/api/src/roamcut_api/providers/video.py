@@ -52,17 +52,45 @@ class FfmpegVideo:
                     ":fontcolor=white:fontsize=h/24:line_spacing=10:text_align=C"
                     ":box=1:boxcolor=0x2e1f18@0.9:boxborderw=22:x=(w-text_w)/2:y=h*0.82-text_h"
                 )
+            loop: tuple[str, ...] = ()
+            sound: tuple[str, ...] = ("-an",) if cut.muted else ("-map", "0:a:0?")
+            if cut.beat:
+                music = Path(folder) / "beat.wav"
+                await asyncio.to_thread(music.write_bytes, cut.beat)
+                loop = ("-stream_loop", "-1", "-i", str(music))
+                sound = self._mix(cut, not cut.muted and await self._has_sound(source))
             # fmt: off
             await self._run(
                 self._ffmpeg, "-v", "error", "-nostdin", "-y", "-protocol_whitelist", "file",
-                "-ss", f"{cut.start:.3f}", "-i", str(source), "-t", f"{cut.seconds:.3f}",
-                "-map", "0:v:0", *(("-an",) if cut.muted else ("-map", "0:a:0?")),
+                "-ss", f"{cut.start:.3f}", "-i", str(source),
+                *loop, "-map", "0:v:0", *sound,
                 "-vf", ",".join(look), "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
-                "-pix_fmt", "yuv420p", "-c:a", "aac", "-movflags", "+faststart",
+                "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k",
+                "-t", f"{cut.seconds:.3f}", "-movflags", "+faststart",
                 "-map_metadata", "-1", "-map_chapters", "-1", str(result),
             )
             # fmt: on
             return await asyncio.to_thread(result.read_bytes)
+
+    @staticmethod
+    def _mix(cut: Cut, keep_voice: bool) -> tuple[str, ...]:
+        """Play the beat, quietly under any voice, and fade it out at the end."""
+        fade = min(0.6, cut.seconds / 4)
+        ending = f"afade=t=out:st={cut.seconds - fade:.3f}:d={fade:.3f}"
+        if not keep_voice:
+            return ("-filter_complex", f"[1:a]volume=0.7,{ending}[a]", "-map", "[a]")
+        both = "[0:a:0][m]amix=inputs=2:duration=longest:normalize=0,alimiter=limit=0.95"
+        return ("-filter_complex", f"[1:a]volume=0.28[m];{both},{ending}[a]", "-map", "[a]")
+
+    async def _has_sound(self, source: Path) -> bool:
+        """Say whether a clip has any sound to keep."""
+        # fmt: off
+        found = await self._run(
+            self._ffprobe, "-v", "error", "-protocol_whitelist", "file", "-select_streams", "a",
+            "-show_entries", "stream=index", "-of", "csv=p=0", str(source),
+        )
+        # fmt: on
+        return bool(found.strip())
 
     async def _length(self, source: Path) -> float:
         """Read a file's length, which also proves it is a video."""

@@ -105,7 +105,8 @@ class Channel:
     """A creator's public channel. `followers` is None when the owner hides it."""
 
     id: str
-    name: str
+    handle: str
+    title: str
     about: str
     followers: int | None
 
@@ -129,6 +130,8 @@ class Cut:
     seconds: float
     caption: str | None = None
     muted: bool = False
+    # A WAV loop to play underneath, repeated for as long as the clip lasts.
+    beat: bytes | None = field(default=None, repr=False)
 
 
 @dataclass(frozen=True)
@@ -223,8 +226,8 @@ class SocialPort(Provider, Protocol):
     async def find(self, name: str) -> Channel | None:
         """Read a channel by its public name."""
 
-    async def read(self, ids: list[str]) -> list[Channel]:
-        """Read up to 50 channels again, leaving out any that have closed."""
+    async def read(self, known: list[tuple[str, str]]) -> list[Channel]:
+        """Read channels again from their (ID, name), leaving out any that have closed."""
 
 
 class PushPort(Provider, Protocol):
