@@ -3,6 +3,8 @@
 
 import asyncio
 import hashlib
+from collections.abc import Awaitable, Callable
+from dataclasses import replace
 from functools import lru_cache
 from typing import Any
 
@@ -17,6 +19,7 @@ from roamcut_api.core.films import (
     caption_times,
     join_lines,
     scene_length,
+    slack,
 )
 from roamcut_api.providers.ffmpeg import FONT
 from roamcut_api.providers.ports import (
@@ -37,18 +40,20 @@ PREVIEW_HEIGHT = 540
 OUR_FAULT = "Something went wrong on our side. Try again."
 
 
-async def make_forever(services: Services) -> None:
-    """Make films as they arrive. One failure is recorded and the next film carries on."""
+async def work_forever(
+    services: Services, name: str, work: Callable[[Services], Awaitable[bool]]
+) -> None:
+    """Work through a queue. One failure is recorded and the next job carries on."""
     while True:
         try:
             await services.refresh()
-            busy = await make_next(services)
+            busy = await work(services)
         except ProviderError as error:
             busy = False
-            log.warning("The film queue will try again: %s", error)
+            log.warning("The %s queue will try again: %s", name, error)
         except Exception:
             busy = False
-            log.exception("The film queue hit a bug")
+            log.exception("The %s queue hit a bug", name)
         if not busy:
             await asyncio.sleep(EVERY_SECONDS)
 
@@ -88,16 +93,25 @@ async def _make(services: Services, film: dict[str, Any]) -> Made:
 
     shots: list[Shot] = []
     total = 0.0
-    for scene in design.scenes:
+    credits = await _credits(services, design)
+    for i, scene in enumerate(design.scenes):
         shot = await _shot(
             services, film["owner_id"], scene, design, across=26 if wide < high else 46
         )
+        headline = design.headline if i == 0 and can_caption(design.headline) else ""
+        shot = replace(shot, headline=headline, credit=credits.get(scene.key, ""))
         shots.append(shot)
         total += shot.seconds
         if stop_after and total >= stop_after:
             break
     if not stop_after and total > film["paid_seconds"] * SPARE:
         raise ProviderRejected(f"The voices make it {total:.0f} seconds long. Shorten the script")
+
+    if design.length and not stop_after:
+        # Never longer than what has been paid for.
+        aim = min(design.length, float(film["paid_seconds"]))
+        lengths = slack([shot.seconds for shot in shots], [shot.photo for shot in shots], aim)
+        shots = [replace(s, seconds=round(n, 3)) for s, n in zip(shots, lengths, strict=True)]
 
     plan = FilmPlan(
         width=width,
@@ -112,6 +126,15 @@ async def _make(services: Services, film: dict[str, Any]) -> Made:
         return await maker.make(plan, services.read_file)
 
     return await services.registry.run("film", work)
+
+
+async def _credits(services: Services, design: Design) -> dict[str, str]:
+    """Read who took each picture we found, from our own records and never from the app."""
+    keys = ",".join(f'"{scene.key}"' for scene in design.scenes)
+    rows = await services.supabase.read(
+        None, "files", key=f"in.({keys})", credit="neq.", select="key,credit"
+    )
+    return {row["key"]: row["credit"] for row in rows if can_caption(row.get("credit") or "")}
 
 
 async def _shot(
@@ -134,6 +157,8 @@ async def _shot(
         keep_sound=design.keep_sound,
         voice=speech.audio if speech else None,
         captions=tuple(captions),
+        fill=scene.fill,
+        focus=scene.focus,
     )
 
 

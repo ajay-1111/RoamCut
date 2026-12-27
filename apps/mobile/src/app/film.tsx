@@ -1,5 +1,5 @@
 // RoamCut. Author: Ajay Reddy Gopu
-import type { Tables } from '@roamcut/database';
+import type { Json, Tables } from '@roamcut/database';
 import { palette, planNames, sayLength, shareScript, type FilmFormat } from '@roamcut/shared';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -7,10 +7,12 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Art } from '@/components/art';
 import { Clip } from '@/components/clip';
 import { SceneCard } from '@/components/scene-card';
+import { Thumbnail } from '@/components/thumbnail';
 import { Body, card, Choices, Field, font, Notice, Panel, Pill, Rise, Screen, Switch, tap, Title } from '@/components/ui';
 import { VoicePicker, type VoiceList } from '@/components/voices';
 import { api } from '@/lib/api';
-import { chooseScenes, filmLength, openFilm, sendFilm, type Allowance, type Draft, type Scene } from '@/lib/films';
+import { chooseScenes, filmLength, longestFilm, openFilm, sendFilm, type Allowance, type Draft, type Scene } from '@/lib/films';
+import { withHook, type Answer } from '@/lib/director';
 import { shareClip } from '@/lib/media';
 import { useSession } from '@/lib/session';
 import { useSettings } from '@/lib/settings';
@@ -22,13 +24,13 @@ const MUSIC = [{ value: 'none', label: 'None' }, { value: 'calm', label: 'Calm' 
 const MOST_SCENES = 60;
 const MOST_SPEAKERS = 4;
 const CHECK_MS = 3000;
-const EMPTY: Draft = { title: '', format: 'REEL', scenes: [], cast: [], music: 'none', captions: true, sound: true };
+const EMPTY: Draft = { title: '', format: 'REEL', scenes: [], cast: [], music: 'none', captions: true, sound: true, headline: '' };
 type Film = Tables<'films'>;
 type Script = { id: string; title: string | null; ai_script: unknown };
 
 /** Makes a reel or a vlog from clips and photos, with voices reading the maker's own words. */
 export default function FilmMaker() {
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { id, plan, hook } = useLocalSearchParams<{ id?: string; plan?: string; hook?: string }>();
   const { age } = useSession();
   const { plans } = useSettings();
   const [draft, setDraft] = useState<Draft>(EMPTY);
@@ -61,6 +63,13 @@ export default function FilmMaker() {
       const found = list?.ok ? list.data : { languages: [], voices: [] };
       setVoices(found);
       void supabase.from('content_items').select('id, title, ai_script').not('ai_script', 'is', null).order('created_at', { ascending: false }).limit(20).then(({ data }) => setScripts((data ?? []).filter((s, i, all) => all.findIndex((o) => o.title === s.title) === i).slice(0, 3)));
+      if (plan) {
+        // A film we planned, opened to be changed.
+        const { data } = await supabase.from('directions').select('answer').eq('id', plan).maybeSingle();
+        const answer = data?.answer as Answer | null | undefined;
+        if (!answer) return setNotice({ text: 'That plan has gone. Plans are kept for a month.', error: true });
+        return setDraft(await openFilm({ title: answer.title, format: answer.format, design: withHook(answer, Number(hook ?? 0)) as unknown as Json }, found.voices));
+      }
       if (!id) return;
       const { data } = await supabase.from('films').select('*').eq('id', id).maybeSingle();
       if (!data) return setNotice({ text: 'That film has gone. Films are kept for 30 days.', error: true });
@@ -68,7 +77,7 @@ export default function FilmMaker() {
       setEditing(false);
       setDraft(await openFilm(data, found.voices));
     })();
-  }, [id, age]);
+  }, [id, plan, hook, age]);
 
   // Looks in on a film while it is being made.
   const busy = film?.status === 'QUEUED' || film?.status === 'WORKING';
@@ -102,7 +111,7 @@ export default function FilmMaker() {
   const reel = format === 'REEL';
   const spare = (reel ? left?.extra_reels : left?.extra_vlogs) ?? 0;
   const inPlan = (reel ? left?.reels_left : left?.vlogs_left) ?? 0;
-  const longest = Math.max(inPlan ? (reel ? left?.reel_seconds : left?.vlog_seconds) ?? 0 : 0, spare ? (reel ? 60 : 420) : 0);
+  const longest = longestFilm(left, format);
   const retake = !!film && film.paid_seconds > 0 && film.format === format && seconds <= film.paid_seconds && film.retakes < (plans?.retakes ?? 0);
   const speaking = cast.length > 0;
   const missing = speaking && !scenes.some((s) => s.lines.some((l) => l.text.trim()));
@@ -196,6 +205,7 @@ export default function FilmMaker() {
           <Rise order={1} style={{ gap: 12, marginTop: 'auto' }}>
             {ready && film.preview && <Pill kind="main" disabled={!!step} label={step || 'Make the whole film'} onPress={() => void send('film')} />}
             {ready && !film.preview && <Pill kind="main" label="Share or save to this phone" onPress={() => void share()} />}
+            {ready && !film.preview && draft.scenes[0] && <Thumbnail format={film.format} draft={draft} />}
             {ready && !film.preview && speaking && <Body>These voices are computer made. Say so where Instagram or YouTube asks.</Body>}
             <Pill label="Change it" onPress={() => { setEditing(true); setNotice(null); }} />
             <Pill kind="outline" label="Back to my studio" onPress={() => router.replace('/studio')} />
@@ -211,6 +221,7 @@ export default function FilmMaker() {
         <Choices options={FORMATS} value={format} onChange={(v: FilmFormat) => change({ format: v })} />
         {allowance}
         <Field label="Title" placeholder="A day in Brighton" maxLength={120} value={draft.title} onChangeText={(title) => change({ title })} />
+        <Field label="Big words at the start, if you want them" placeholder="Still standing" maxLength={60} value={draft.headline} onChangeText={(headline) => change({ headline })} />
       </Rise>
 
       <Rise order={1} style={{ gap: 10 }}>

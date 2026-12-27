@@ -24,6 +24,7 @@ EXTENSIONS = {
     "clip": "mp4",
     "photo": "jpg",
     "film": "mp4",
+    "thumbnail": "jpg",
     "checkin": "mp4",
     "wardrobe": "jpg",
     "payslip": "pdf",
@@ -91,11 +92,12 @@ class Services:
         """Register a file to this person."""
         return await self.add_file(person.id, kind)
 
-    async def add_file(self, owner: str, kind: str) -> str:
+    async def add_file(self, owner: str, kind: str, credit: str = "") -> str:
         """Register a file to its owner under a random key that reveals nobody."""
         key = f"{kind}/{uuid4().hex}.{EXTENSIONS[kind]}"
         # Written by the server, because people must not be able to claim other keys.
-        await self.supabase.add(None, "files", {"key": key, "owner_id": owner, "kind": kind})
+        row = {"key": key, "owner_id": owner, "kind": kind, "credit": credit}
+        await self.supabase.add(None, "files", row)
         return key
 
     async def own_file(self, person: Person, key: str, kind: str) -> bytes:

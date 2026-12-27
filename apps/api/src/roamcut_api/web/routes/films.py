@@ -32,7 +32,7 @@ class SampleRequest(BaseModel):
     voice: str = Field(max_length=60)
 
 
-def _reader(services: Services) -> VoicePort:
+def voice_reader(services: Services) -> VoicePort:
     """Return the voice provider in use."""
     reader: VoicePort = services.registry.build("voice", services.registry.jobs["voice"].active)
     return reader
@@ -43,7 +43,7 @@ async def voices(person: PersonDep, services: ServicesDep) -> dict[str, Any]:
     """List languages and voices. Empty while voices are switched off."""
     if not services.registry.is_ready("voice"):
         return {"languages": [], "voices": []}
-    reader = _reader(services)
+    reader = voice_reader(services)
     languages = [{"code": c, "name": about["name"]} for c, about in reader.languages.items()]
     return {"languages": languages, "voices": reader.voices()}
 
@@ -51,9 +51,9 @@ async def voices(person: PersonDep, services: ServicesDep) -> dict[str, Any]:
 @router.post("/v1/voices/sample")
 async def sample(body: SampleRequest, person: PersonDep, services: ServicesDep) -> dict[str, str]:
     """Play a voice. Each sentence is recorded once and then reused for everyone."""
-    await _check_age(person, services)
+    await check_age(person, services)
     if body.voice not in services.voice_samples:
-        reader = _reader(services)
+        reader = voice_reader(services)
         voice = next((v for v in reader.voices() if v.id == body.voice), None)
         if not voice:
             raise HTTPException(404, "That voice is not available")
@@ -71,13 +71,13 @@ async def make(body: FilmRequest, person: PersonDep, services: ServicesDep) -> d
     """Queue a film or its preview. The database decides whether the plan covers it."""
     design = body.design
     if design.letters():
-        await _check_age(person, services)
+        await check_age(person, services)
         if not services.registry.is_ready("voice"):
             raise HTTPException(503, "Voices are not switched on yet")
-        known = {voice.id for voice in _reader(services).voices()}
+        known = {voice.id for voice in voice_reader(services).voices()}
         if any(line.voice not in known for scene in design.scenes for line in scene.lines):
             raise HTTPException(422, "Choose a voice for every line")
-    await _check_files(design, person, services)
+    await check_files({scene.key for scene in design.scenes}, person, services)
     seconds = estimate(design)
     details = {
         "owner": person.id,
@@ -93,9 +93,8 @@ async def make(body: FilmRequest, person: PersonDep, services: ServicesDep) -> d
     return {"id": film, "seconds": seconds}
 
 
-async def _check_files(design: Design, person: PersonDep, services: Services) -> None:
+async def check_files(keys: set[str], person: PersonDep, services: Services) -> None:
     """Make sure every clip and photo belongs to the caller."""
-    keys = {scene.key for scene in design.scenes}
     rows = await services.supabase.read(
         person,
         "files",
@@ -109,7 +108,7 @@ async def _check_files(design: Design, person: PersonDep, services: Services) ->
         raise HTTPException(404, "One of the clips has gone. Add it again")
 
 
-async def _check_age(person: PersonDep, services: Services) -> None:
+async def check_age(person: PersonDep, services: Services) -> None:
     """Voices follow the same age rule as other AI, which comes from Google's terms."""
     if not person.is_at_least(int(await services.supabase.setting("ai.minimum_age") or 18)):
         raise HTTPException(403, "AI voices are for over 18s")

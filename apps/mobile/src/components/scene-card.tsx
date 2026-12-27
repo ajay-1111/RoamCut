@@ -6,7 +6,7 @@ import type { Scene, Speaker } from '@/lib/films';
 import { Clip } from './clip';
 import { Icon } from './icon';
 import { TrimBar } from './trim-bar';
-import { card, Choices, Field, font, Pill, tap } from './ui';
+import { card, Choices, Field, font, Pill, Switch, tap } from './ui';
 
 const PHOTO_TIMES = [2, 3, 4, 6, 8].map((n) => ({ value: String(n), label: `${n}s` }));
 
@@ -46,6 +46,7 @@ export function SceneCard({ scene, number, last, open, cast, speaking, onOpen, o
               {length > 0 && <TrimBar length={length} start={start} end={Math.min(start + seconds, length)} onChange={(from, to) => onChange({ start: from, seconds: to - from })} />}
             </>
           )}
+          <Switch name="Fill the screen" about="Off shows the whole picture with a soft surround" on={!!scene.fill} onChange={(fill) => onChange({ fill })} />
           {speaking && lines.map((line, i) => (
             <View key={i} style={{ gap: 8 }}>
               {cast.length > 1 && <Choices options={cast.map((c, n) => ({ value: String(n), label: c.name }))} value={String(line.who)} onChange={(v) => onChange({ lines: lines.map((l, n) => (n === i ? { ...l, who: Number(v) } : l)) })} />}
