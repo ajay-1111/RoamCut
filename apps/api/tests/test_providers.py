@@ -284,6 +284,20 @@ async def test_push_reports_phones_that_have_gone() -> None:
         await registry(ok({"data": failed})).run("push", lambda p: p.send(["a"], "t", "b"))
 
 
+async def test_youtube_counts() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert "key" not in str(request.url), "the key must not reach any log"
+        shown = {"subscriberCount": "1200"}
+        hidden = {"hiddenSubscriberCount": True, "subscriberCount": "0"}
+        names = [("UC1", shown), ("UC2", hidden)]
+        items = [{"id": i, "snippet": {"title": "Films"}, "statistics": n} for i, n in names]
+        return httpx.Response(200, json={"items": items})
+
+    found = await registry(handler).run("social", lambda p: p.read(["UC1", "UC2"]))
+    assert [c.followers for c in found] == [1200, None]
+    assert await registry(ok({})).run("social", lambda p: p.find("nobody")) is None
+
+
 async def test_exchange_rates() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         assert request.url.path == "/v2/rate/EUR/GBP"

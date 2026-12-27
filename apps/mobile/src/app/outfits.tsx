@@ -5,7 +5,7 @@ import { Image } from 'react-native';
 import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Art } from '@/components/art';
-import { Body, Field, font, Notice, Pill, Rise, Screen, Tag, Title } from '@/components/ui';
+import { card, Body, Field, font, Notice, Pill, Rise, Screen, Tag, Title } from '@/components/ui';
 import { api, type OutfitDay } from '@/lib/api';
 import { choosePhotos, upload } from '@/lib/media';
 import { useSession } from '@/lib/session';
@@ -155,7 +155,7 @@ export default function Outfits() {
 
 /** One piece of clothing. */
 function Photo({ uri, size, label, on, onPress }: { uri?: string; size: number; label?: string; on?: boolean; onPress?: () => void }) {
-  const picture = uri ? <Image source={{ uri }} accessibilityLabel={label} style={{ borderRadius: 20, height: size, width: size }} /> : <View style={{ backgroundColor: palette.biscuit, borderRadius: 20, height: size, width: size }} />;
+  const picture = uri ? <Image source={{ uri }} accessibilityLabel={label} style={{ borderRadius: 20, height: size, width: size }} /> : <View style={{ backgroundColor: palette.mist, borderRadius: 20, height: size, width: size }} />;
   if (!onPress) return picture;
   return <Text accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={{ borderColor: on ? palette.mocha : palette.white, borderRadius: 24, borderWidth: 3, overflow: 'hidden' }}>{picture}</Text>;
 }
@@ -163,7 +163,7 @@ function Photo({ uri, size, label, on, onPress }: { uri?: string; size: number; 
 const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  day: { backgroundColor: palette.cream, borderRadius: 26, gap: 12, padding: 18 },
+  day: { ...card, gap: 12, padding: 18 },
   top: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' },
   small: { color: palette.muted, fontFamily: font.regular, fontSize: 14 },
 });

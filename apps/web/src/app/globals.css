@@ -2,21 +2,21 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/instrument-sans';
 
-/* Mocha and vanilla, warmed by honey, apricot, coral and blush. Keep in step with packages/shared/src/palette.ts. */
+/* White surfaces and mocha text, with red and blue in gradients. Keep in step with packages/shared/src/palette.ts. */
 :root {
   color-scheme: light;
   --radius: 1.5rem;
   --background: #ffffff;
-  --foreground: #2e1f18;
+  --foreground: #2a1d17;
   --card: #ffffff;
-  --muted-foreground: #57483f;
-  --border: #eedfce;
-  --input: #8a7a6d;
-  --primary: #b4532c;
+  --muted-foreground: #5b4d45;
+  --border: #e8e3e0;
+  --input: #8a7d76;
+  --primary: #b93a32;
   --primary-foreground: #ffffff;
-  --accent: #fdf4e9;
-  --glow: #f58f4c;
-  --chosen: #6b4a36;
+  --accent: #f6f4f3;
+  --glow: #2f8fd8;
+  --chosen: #5f4133;
 }
 
 @theme inline {
@@ -51,28 +51,19 @@
 }
 
 @layer components {
-  /* The main button. White text stays on the dark part; vanilla is the glow at the end. */
+  /* The main button. Mocha warming into red. */
   .accent-fill {
-    background: linear-gradient(100deg, #7a3f26 0%, #b4532c 60%, #bf552b 86%, #f58f4c 100%) 0 0 / 130% 100%;
+    background: linear-gradient(100deg, #5a392b 0%, #8c3b2f 50%, #c23b34 100%) 0 0 / 130% 100%;
     transition: background-position 0.5s ease, transform 0.18s ease;
   }
   .accent-fill:hover {
     background-position: 100% 0;
   }
-  .soft-fill {
-    background: linear-gradient(135deg, #fff6e6 0%, #ffe2c2 55%, #fbd0bd 100%);
-  }
-  .tone-honey {
-    background: linear-gradient(135deg, #fff8e3, #ffe3a8);
-  }
-  .tone-apricot {
-    background: linear-gradient(135deg, #fff1e4, #ffd0aa);
-  }
-  .tone-coral {
-    background: linear-gradient(135deg, #fff0ea, #fbc9b8);
-  }
-  .tone-caramel {
-    background: linear-gradient(135deg, #fbf1e6, #ecccab);
+  /* Every card: white, a thin line and a soft shadow. */
+  .card {
+    background: #ffffff;
+    border: 1px solid var(--border);
+    box-shadow: 0 10px 28px -20px rgb(42 29 23 / 0.4);
   }
   /* Cards and rows lift a little under the pointer. */
   .lift {
@@ -80,7 +71,7 @@
   }
   .lift:hover {
     transform: translateY(-3px);
-    box-shadow: 0 12px 28px -14px rgb(180 83 44 / 0.45);
+    box-shadow: 0 12px 28px -14px rgb(42 29 23 / 0.4);
   }
 }
 

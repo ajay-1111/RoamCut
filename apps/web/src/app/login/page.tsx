@@ -11,7 +11,7 @@ export default async function LoginPage() {
   if (await getProfile()) redirect('/');
   return (
     <main className="grid min-h-dvh lg:grid-cols-2">
-      <section className="soft-fill flex flex-col gap-5 p-6 lg:gap-8 lg:p-12">
+      <section className="bg-accent flex flex-col gap-5 p-6 lg:gap-8 lg:p-12">
         <span className="text-xl font-medium tracking-tight">RoamCut</span>
         <h1 className="animate-rise text-4xl leading-none sm:text-5xl lg:text-7xl">
           Roam somewhere.

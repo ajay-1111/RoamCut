@@ -8,7 +8,7 @@ import Animated, { SlideInDown } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Clip } from '@/components/clip';
 import { LiveMap } from '@/components/map';
-import { Body, font, Notice, Pill, Row, Tag, Title } from '@/components/ui';
+import { card, Body, font, Notice, Pill, Row, Tag, Title } from '@/components/ui';
 import { api, type MapClip, type Offer, type Place } from '@/lib/api';
 import { whereAmI, type Point } from '@/lib/place';
 import { useSession } from '@/lib/session';
@@ -81,7 +81,8 @@ export default function MapScreen() {
       if (answer.ok) { await WebBrowser.openBrowserAsync(answer.data.url); router.push('/passes'); } else setNotice({ text: answer.message, error: true });
     } else {
       const { error } = await supabase.rpc('claim_pass', { campaign: offer.id });
-      if (error) setNotice({ text: `${error.message}.`, error: true }); else router.push('/passes');
+      // Someone who already has today's pass wants to see it, not an error.
+      if (error && !error.message.startsWith('You already have')) setNotice({ text: `${error.message}.`, error: true }); else router.push('/passes');
     }
     setBusy(false);
   }
@@ -147,12 +148,12 @@ export default function MapScreen() {
 }
 
 const styles = StyleSheet.create({
-  frame: { backgroundColor: palette.foam, flex: 1 },
+  frame: { backgroundColor: palette.mist, flex: 1 },
   top: { gap: 10, left: 0, padding: 16, position: 'absolute', right: 0, top: 0 },
   search: { backgroundColor: palette.white, borderColor: palette.outline, borderRadius: 999, borderWidth: 1.5, color: palette.ink, fontFamily: font.regular, fontSize: 17, height: 54, paddingHorizontal: 22 },
   filters: { flexDirection: 'row', gap: 8 },
   filter: { flexGrow: 1 },
   sheet: { backgroundColor: palette.white, borderTopLeftRadius: 32, borderTopRightRadius: 32, bottom: 0, left: 0, maxHeight: '56%', padding: 20, position: 'absolute', right: 0 },
-  offer: { backgroundColor: palette.cream, borderRadius: 24, gap: 10, padding: 18 },
+  offer: { ...card, gap: 10, padding: 18 },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
 });

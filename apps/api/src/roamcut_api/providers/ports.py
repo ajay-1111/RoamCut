@@ -101,6 +101,16 @@ class PaymentEvent:
 
 
 @dataclass(frozen=True)
+class Channel:
+    """A creator's public channel. `followers` is None when the owner hides it."""
+
+    id: str
+    name: str
+    about: str
+    followers: int | None
+
+
+@dataclass(frozen=True)
 class Written:
     """An AI answer and what it cost, in millionths of a US dollar."""
 
@@ -205,6 +215,16 @@ class RatesPort(Provider, Protocol):
 
     async def rate(self, base: str, quote: str) -> Decimal:
         """Return how much of `quote` one unit of `base` buys."""
+
+
+class SocialPort(Provider, Protocol):
+    """Reads creators' public channel numbers."""
+
+    async def find(self, name: str) -> Channel | None:
+        """Read a channel by its public name."""
+
+    async def read(self, ids: list[str]) -> list[Channel]:
+        """Read up to 50 channels again, leaving out any that have closed."""
 
 
 class PushPort(Provider, Protocol):

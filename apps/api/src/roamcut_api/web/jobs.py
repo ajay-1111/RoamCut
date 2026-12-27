@@ -4,8 +4,9 @@
 import asyncio
 from typing import Any
 
-from roamcut_api.providers.ports import EmailPort, PushPort
+from roamcut_api.providers.ports import Channel, EmailPort, PushPort, SocialPort
 from roamcut_api.shared.errors import ProviderError
+from roamcut_api.web.routes.kit import save_channel
 from roamcut_api.web.services import Services, log
 
 EVERY_SECONDS = 15
@@ -32,6 +33,7 @@ async def run_once(services: Services) -> None:
     await services.supabase.rpc(None, "purge_expired_checkins")
     await _delete_unused_files(services)
     await services.supabase.rpc(None, "raise_alerts")
+    await _refresh_channels(services)
 
 
 async def _deliver(services: Services, message: dict[str, Any]) -> None:
@@ -68,6 +70,26 @@ async def _push(services: Services, message: dict[str, Any]) -> None:
 
     for token in await services.registry.run("push", send):
         await services.supabase.remove(None, "push_tokens", token=f"eq.{token}")
+
+
+async def _refresh_channels(services: Services) -> None:
+    """Read linked channels again once a day. A channel that has closed is unlinked."""
+    if not services.registry.is_ready("social"):
+        return
+    due = await services.supabase.rpc(None, "claim_channels", {"batch": BATCH})
+    if not due:
+        return
+
+    async def read(source: SocialPort) -> list[Channel]:
+        return await source.read([row["youtube_id"] for row in due])
+
+    try:
+        found = {channel.id: channel for channel in await services.registry.run("social", read)}
+    except ProviderError as error:
+        log.warning("Follower counts will be checked again tomorrow: %s", error)
+        return
+    for row in due:
+        await save_channel(services, row["id"], found.get(row["youtube_id"]))
 
 
 async def _delete_unused_files(services: Services) -> None:

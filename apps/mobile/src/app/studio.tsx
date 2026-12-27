@@ -7,7 +7,7 @@ import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Art } from '@/components/art';
 import { Clip } from '@/components/clip';
-import { Body, font, Notice, Panel, Pill, Rise, Row, Screen, Switch, Title } from '@/components/ui';
+import { card, Body, font, Notice, Panel, Pill, Rise, Row, Screen, Switch, Title } from '@/components/ui';
 import { api } from '@/lib/api';
 import { shareClip } from '@/lib/media';
 import { useSession } from '@/lib/session';
@@ -121,6 +121,6 @@ export default function Studio() {
 
 const styles = StyleSheet.create({
   big: { color: palette.ink, fontFamily: font.medium, fontSize: 36, letterSpacing: -1 },
-  open: { backgroundColor: palette.cream, borderRadius: 24, gap: 12, marginBottom: 10, padding: 16 },
+  open: { ...card, gap: 12, marginBottom: 10, padding: 16 },
   say: { color: palette.ink, fontFamily: font.medium, fontSize: 17, lineHeight: 25 },
 });

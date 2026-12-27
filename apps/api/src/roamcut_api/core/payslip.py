@@ -10,8 +10,8 @@ from fpdf import FPDF
 from roamcut_api.shared.tools import SharedTools
 
 FONTS = Path(__file__).parent.parent / "assets"
-INK, MUTED, CLAY = (46, 31, 24), (87, 72, 63), (180, 83, 44)
-CREAM, LINE, WHITE = (255, 236, 214), (238, 223, 206), (255, 255, 255)
+INK, MUTED, CLAY = (42, 29, 23), (91, 77, 69), (185, 58, 50)
+CREAM, LINE, WHITE = (246, 244, 243), (232, 227, 224), (255, 255, 255)
 PAY = [("Basic pay", "base_pay_minor"), ("Overtime", "overtime_minor"), ("Bonus", "bonus_minor")]
 TAKEN = [
     ("Income tax", "income_tax_minor"),

@@ -5,7 +5,7 @@ import { useId, useState } from 'react';
 
 type Series = { name: string; values: number[] };
 // Two series differ by lightness, which every kind of colour vision can tell apart.
-const FILLS = ['#a94a28', '#e08a2e'];
+const FILLS = ['#2a6fc9', '#c8443a'];
 const [W, H, BASE] = [640, 200, 176];
 
 /** Picks a tidy top for the axis: 1, 2 or 5 times a power of ten. */
@@ -41,8 +41,8 @@ export function Bars({ title, total, labels, series, show }: { title: string; to
         onPointerLeave={() => setAt(null)} onBlur={() => setAt(null)}
         onKeyDown={(e) => { if (e.key === 'ArrowRight') move((at ?? -1) + 1); if (e.key === 'ArrowLeft') move((at ?? labels.length) - 1); }}
       >
-        {[0.5, 1].map((part) => <line key={part} x1="0" x2={W} y1={BASE - part * 160} y2={BASE - part * 160} stroke="#eedfce" />)}
-        <text x="0" y="11" fontSize="13" fill="#57483f">{write(top)}</text>
+        {[0.5, 1].map((part) => <line key={part} x1="0" x2={W} y1={BASE - part * 160} y2={BASE - part * 160} stroke="#e8e3e0" />)}
+        <text x="0" y="11" fontSize="13" fill="#5b4d45">{write(top)}</text>
         {labels.map((label, i) => {
           let y = BASE;
           return (
@@ -60,9 +60,9 @@ export function Bars({ title, total, labels, series, show }: { title: string; to
             </g>
           );
         })}
-        <line x1="0" x2={W} y1={BASE} y2={BASE} stroke="#8a7a6d" />
-        <text x="0" y={H - 5} fontSize="13" fill="#57483f">{labels[0]}</text>
-        <text x={W} y={H - 5} fontSize="13" textAnchor="end" fill="#57483f">{labels.at(-1)}</text>
+        <line x1="0" x2={W} y1={BASE} y2={BASE} stroke="#8a7d76" />
+        <text x="0" y={H - 5} fontSize="13" fill="#5b4d45">{labels[0]}</text>
+        <text x={W} y={H - 5} fontSize="13" textAnchor="end" fill="#5b4d45">{labels.at(-1)}</text>
       </svg>
     </figure>
   );

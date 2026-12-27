@@ -4,7 +4,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { Script } from '@/lib/api';
-import { Body, font, Notice, Pill, Rise, Title } from './ui';
+import { card, Body, font, Notice, Pill, Rise, Title } from './ui';
 
 /** A script with the source behind each line. Without a script, it shows the facts. */
 export function ScriptView({ script }: { script: Script }) {
@@ -33,7 +33,7 @@ export function ScriptView({ script }: { script: Script }) {
 
 const styles = StyleSheet.create({
   line: { alignItems: 'flex-start', flexDirection: 'row', gap: 14 },
-  number: { backgroundColor: palette.clay, borderRadius: 15, color: palette.white, fontFamily: font.semibold, fontSize: 15, height: 30, lineHeight: 30, overflow: 'hidden', textAlign: 'center', width: 30 },
+  number: { backgroundColor: palette.red, borderRadius: 15, color: palette.white, fontFamily: font.semibold, fontSize: 15, height: 30, lineHeight: 30, overflow: 'hidden', textAlign: 'center', width: 30 },
   say: { color: palette.ink, flex: 1, fontFamily: font.medium, fontSize: 20, lineHeight: 28 },
-  fact: { backgroundColor: palette.cream, borderRadius: 24, gap: 8, padding: 18 },
+  fact: { ...card, gap: 8, padding: 18 },
 });

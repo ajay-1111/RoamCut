@@ -15,7 +15,7 @@ export function OfferForm({ partner, venues }: { partner: string; venues: { id: 
   const [kind, setKind] = useState<(typeof KINDS)[number]['value']>('SKIP_THE_LINE');
   const brief = kind === 'CREATOR_SPONSORSHIP';
   return (
-    <ActionForm action={saveOffer} clear className="grid gap-4 rounded-lg bg-accent p-5 sm:grid-cols-2 sm:p-7">
+    <ActionForm action={saveOffer} clear className="grid gap-4 card rounded-lg p-5 sm:grid-cols-2 sm:p-7">
       <h2 className="col-span-full text-2xl">New offer</h2>
       <input type="hidden" name="partner_id" value={partner} />
       <fieldset className="col-span-full flex flex-wrap gap-2"><legend className="sr-only">Kind</legend>

@@ -49,9 +49,9 @@ async function Results({ partner, days }: { partner: string; days: number }) {
   const r = data?.[0];
   if (!r) return <Empty>The report could not be loaded. Refresh to try again.</Empty>;
   const cards = [
-    { name: 'Clips from your venues', value: String(r.clips), note: 'On the map now' },
-    { name: 'Earned from passes', value: money(Number(r.income_minor)), note: 'After RoamCut\'s fee' },
-    { name: 'Paid to creators', value: money(Number(r.deals_minor)), note: `Last ${days} days` },
+    { icon: 'film' as const, name: 'Clips from your venues', value: String(r.clips), note: 'On the map now' },
+    { icon: 'pass' as const, name: 'Earned from passes', value: money(Number(r.income_minor)), note: 'After RoamCut\'s fee' },
+    { icon: 'deal' as const, name: 'Paid to creators', value: money(Number(r.deals_minor)), note: `Last ${days} days` },
   ];
   return (
     <>
@@ -61,7 +61,7 @@ async function Results({ partner, days }: { partner: string; days: number }) {
           <Funnel steps={[{ name: 'Saw an offer', value: Number(r.seen) }, { name: 'Opened it', value: Number(r.opened) }, { name: 'Took a pass', value: Number(r.taken) }, { name: 'Used it', value: Number(r.used) }]} />
           <p className="mt-4 text-muted-foreground">Each person counts once per offer per day. Someone can take a pass without opening the offer first.</p>
         </section>
-        <div className="grid gap-3 sm:grid-cols-3 xl:grid-cols-1">{cards.map((c, i) => <Card key={c.name} tone={i} className="animate-rise"><CardTitle>{c.name}</CardTitle><p className="mt-1 text-3xl font-medium tracking-tight">{c.value}</p><p className="text-muted-foreground">{c.note}</p></Card>)}</div>
+        <div className="grid gap-3 sm:grid-cols-3 xl:grid-cols-1">{cards.map((c, i) => <Card key={c.name} className="animate-rise"><CardTitle icon={c.icon}>{c.name}</CardTitle><p className="mt-1 text-3xl font-medium tracking-tight">{c.value}</p><p className="text-muted-foreground">{c.note}</p></Card>)}</div>
       </div>
     </>
   );
@@ -111,7 +111,7 @@ async function Creators({ partner }: { partner: string }) {
       {data.map((a) => {
         const followers = Object.entries((a.followers ?? {}) as Record<string, number>);
         return (
-          <li key={a.id} className="flex animate-rise flex-col gap-3 rounded-lg bg-accent p-5 sm:p-6">
+          <li key={a.id} className="flex animate-rise flex-col gap-3 card rounded-lg p-5 sm:p-6">
             <div className="flex flex-wrap items-start justify-between gap-2"><div><h2 className="text-xl">{a.creator}</h2><p className="text-muted-foreground">{`${a.deal}, ${money(a.budget_minor, a.currency)}`}</p></div><Tag strong={a.status === 'APPLIED' || a.status === 'DELIVERED'}>{a.status === 'DELIVERED' ? 'Ready to review' : say(a.status)}</Tag></div>
             <p>{a.pitch}</p>
             {followers.length > 0 && <p className="text-muted-foreground">{`${followers.map(([n, c]) => `${say(n)} ${Number(c).toLocaleString('en-GB')}`).join(', ')}. The creator's own figures.`}</p>}
@@ -162,7 +162,7 @@ async function Money({ me }: { me: string }) {
   const mine = (payments ?? []).filter((p) => p.payee_id === me || p.payer_id === me);
   return (
     <div className="grid items-start gap-8 xl:grid-cols-[1fr_1.4fr]">
-      <section className="soft-fill rounded-lg p-6"><h2 className="text-2xl">Getting paid</h2>
+      <section className="card rounded-lg p-6"><h2 className="text-2xl">Getting paid</h2>
         <p className="mt-2 text-muted-foreground">{!payouts.ok ? payouts.message : payouts.data.ready ? 'You are set up. Money from paid passes goes to your bank on your payout schedule.' : 'Set this up before you sell passes. Our payment provider checks who you are, and RoamCut never sees your bank details.'}</p>
         {payouts.ok && !payouts.data.ready && <ActionForm action={setUpPayouts} className="mt-4 grid gap-3"><Button className="justify-self-start">{payouts.data.started ? 'Finish setting up' : 'Set up getting paid'}</Button></ActionForm>}
       </section>

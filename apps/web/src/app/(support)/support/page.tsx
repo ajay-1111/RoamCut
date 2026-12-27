@@ -76,7 +76,7 @@ async function Detail({ id, back, staff }: { id: string; back: string; staff: { 
   const who = (person: string | null) => (person ? (names?.find((n) => n.id === person)?.display_name ?? 'Someone') : 'RoamCut server');
   const clip = /\[clip ([0-9a-f-]{36})\]/.exec(ticket.description ?? '')?.[1];
   return (
-    <article key={id} className="animate-rise rounded-lg bg-accent p-5 sm:p-7">
+    <article key={id} className="animate-rise card rounded-lg p-5 sm:p-7">
       <Link href={back} className="mb-3 inline-flex h-11 items-center font-medium text-primary underline 2xl:hidden">Back to the queue</Link>
       <h2 className="text-2xl">{ticket.title}</h2>
       <p className="mt-1 text-muted-foreground">{`${say(ticket.status)}. Reported by ${who(ticket.reporter_id)} on ${moment(ticket.created_at)}. ${(affected?.length ?? 0) + (ticket.reporter_id ? 1 : 0)} ${affected?.length ? 'people' : 'person'} told about updates.`}</p>

@@ -3,7 +3,7 @@ import { palette } from '@roamcut/shared';
 import { useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
 import { Art } from '@/components/art';
-import { Body, Field, font, Notice, Pill, Rise, Screen, Title } from '@/components/ui';
+import { card, Body, Field, font, Notice, Pill, Rise, Screen, Title } from '@/components/ui';
 import { api, type ContractWarning } from '@/lib/api';
 
 /** Points out contract clauses worth a question. It never says a contract is safe. */
@@ -52,7 +52,7 @@ export default function Contract() {
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: palette.cream, borderRadius: 24, gap: 8, padding: 18 },
+  card: { ...card, gap: 8, padding: 18 },
   quote: { color: palette.ink, fontFamily: font.medium, fontSize: 17, lineHeight: 24 },
   ask: { color: palette.ink, fontFamily: font.semibold, fontSize: 16, lineHeight: 23 },
 });
