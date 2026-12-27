@@ -3,6 +3,7 @@ import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { useState } from 'react';
 import { Platform } from 'react-native';
+import { Art } from '@/components/art';
 import { Body, Field, Notice, Pill, Rise, Screen, Title } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
@@ -54,6 +55,7 @@ export default function Account() {
 
   return (
     <Screen back title="Privacy and account">
+      <Rise><Art name="shield" height={150} /></Rise>
       {notice && <Notice {...notice} />}
       <Rise style={{ gap: 12 }}>
         <Body>{session?.user.email}</Body>

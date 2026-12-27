@@ -49,8 +49,8 @@ export function TrimBar({ length, start, end, onChange }: { length: number; star
 
 const styles = StyleSheet.create({
   bar: { backgroundColor: palette.biscuit, borderRadius: 20, height: 58, overflow: 'hidden' },
-  kept: { alignItems: 'center', backgroundColor: palette.mocha, borderRadius: 20, height: 58, justifyContent: 'center', position: 'absolute' },
+  kept: { alignItems: 'center', backgroundColor: palette.clay, borderRadius: 20, height: 58, justifyContent: 'center', position: 'absolute' },
   time: { color: palette.white, fontFamily: font.semibold, fontSize: 16, userSelect: 'none' },
   handle: { alignItems: 'center', backgroundColor: palette.ink, borderRadius: 14, height: 58, justifyContent: 'center', position: 'absolute', width: HANDLE },
-  grip: { backgroundColor: palette.vanilla, borderRadius: 2, height: 22, width: 4 },
+  grip: { backgroundColor: palette.honey, borderRadius: 2, height: 22, width: 4 },
 });

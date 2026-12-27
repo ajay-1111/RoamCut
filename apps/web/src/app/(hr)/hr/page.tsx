@@ -22,7 +22,7 @@ export default async function HrPage({ searchParams }: { searchParams: Promise<{
   const { data: staff } = await supabase.from('employees').select('*').order('full_name');
   return (
     <>
-      <Heading title="HR and payroll" />
+      <Heading title="HR and payroll" art="receipt" />
       <Views base="/hr" now={view} items={VIEWS} />
       {view === 'pay' && <PayRun staff={staff ?? []} open={id} />}
       {view === 'hours' && <Timesheets staff={staff ?? []} />}
@@ -59,7 +59,7 @@ async function PayRun({ staff, open }: { staff: Tables<'employees'>[]; open?: st
         <p className="col-span-full text-muted-foreground">Drafts use salaries and approved hours. Tax and National Insurance are UK estimates: check them in HMRC-recognised payroll software, which must also report each payment to HMRC.</p>
       </ActionForm>
       <h2 className="mb-3 text-2xl">To check</h2>
-      {!drafts.length && <Empty>No drafts. Choose the dates above to make them.</Empty>}
+      {!drafts.length && <Empty art="receipt">No drafts. Choose the dates above to make them.</Empty>}
       {drafts.length > 0 && (
         <>
           <Table head={['Employee', 'Period', 'Pay', 'Deductions', 'Take home', '']}>
@@ -76,7 +76,7 @@ async function PayRun({ staff, open }: { staff: Tables<'employees'>[]; open?: st
         </>
       )}
       <h2 className="mb-3 mt-10 text-2xl">Issued</h2>
-      {!issued.length && <Empty>Issued payslips appear here.</Empty>}
+      {!issued.length && <Empty art="letter">Issued payslips appear here.</Empty>}
       {issued.length > 0 && (
         <Table head={['Employee', 'Period', 'Take home', 'Paid', '']}>
           {issued.map((s) => (

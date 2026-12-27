@@ -1,5 +1,5 @@
 // RoamCut. Author: Ajay Reddy Gopu
-import { palette } from '@roamcut/shared';
+import { palette, type Tone } from '@roamcut/shared';
 import Svg, { Path } from 'react-native-svg';
 
 const PATHS = {
@@ -23,6 +23,12 @@ const PATHS = {
   flip: 'M4 12a8 8 0 0 1 14-5l2 2M20 5v4h-4M20 12a8 8 0 0 1-14 5l-2-2M4 19v-4h4',
 } as const;
 export type IconName = keyof typeof PATHS;
+
+/** The colour family each icon sits on, so the same thing always looks the same. */
+export const TONE: Partial<Record<IconName, Tone>> = {
+  map: 'apricot', camera: 'coral', film: 'coral', split: 'honey', pen: 'apricot', deal: 'honey', shirt: 'coral', pass: 'honey', star: 'honey',
+  inbox: 'apricot', family: 'caramel', shield: 'caramel', me: 'caramel', home: 'apricot',
+};
 
 /** Line icons, drawn here so they always match the palette. */
 export function Icon({ name, size = 24, color = palette.ink, fill = 'none' }: { name: IconName; size?: number; color?: string; fill?: string }) {

@@ -2,6 +2,7 @@
 import type { Enums, Tables } from '@roamcut/database';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
+import { Art } from '@/components/art';
 import { Body, Choices, Field, Notice, Pill, Rise, Row, Screen, Title } from '@/components/ui';
 import { supabase } from '@/lib/supabase';
 
@@ -32,6 +33,7 @@ export default function Report() {
 
   return (
     <Screen back title="Report a problem">
+      <Rise><Art name="letter" height={150} /></Rise>
       {failed && <Notice error text="We could not send that. Try again." />}
       <Rise style={{ gap: 14 }}>
         <Title small>What is it about?</Title>

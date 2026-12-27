@@ -1,5 +1,6 @@
 // RoamCut. Author: Ajay Reddy Gopu
-import { palette } from '@roamcut/shared';
+import { palette, tones } from '@roamcut/shared';
+import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -20,7 +21,7 @@ export default function Me() {
     <Screen>
       <Rise>
         <Panel style={styles.card}>
-          <View style={styles.badge}><Text style={styles.initial}>{name[0]?.toUpperCase()}</Text></View>
+          <LinearGradient colors={tones.coral.bold} style={styles.badge}><Text style={styles.initial}>{name[0]?.toUpperCase()}</Text></LinearGradient>
           <View style={styles.words}><Title>{name}</Title>{!!profile?.bio && <Body>{profile.bio}</Body>}</View>
           <Tag text={planOf(profile)} />
         </Panel>
@@ -43,7 +44,7 @@ export default function Me() {
 
 const styles = StyleSheet.create({
   card: { alignItems: 'center', flexDirection: 'row', gap: 14 },
-  badge: { alignItems: 'center', backgroundColor: palette.mocha, borderRadius: 32, height: 64, justifyContent: 'center', width: 64 },
-  initial: { color: palette.white, fontFamily: font.semibold, fontSize: 26 },
+  badge: { alignItems: 'center', borderRadius: 32, height: 64, justifyContent: 'center', width: 64 },
+  initial: { color: palette.ink, fontFamily: font.semibold, fontSize: 26 },
   words: { flex: 1, minWidth: 0 },
 });

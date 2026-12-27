@@ -2,6 +2,7 @@
 import { palette } from '@roamcut/shared';
 import { useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
+import { Art } from '@/components/art';
 import { Body, Field, font, Notice, Pill, Rise, Screen, Title } from '@/components/ui';
 import { api, type ContractWarning } from '@/lib/api';
 
@@ -23,6 +24,7 @@ export default function Contract() {
 
   return (
     <Screen back title="Check a contract">
+      <Rise><Art name="shield" height={150} /></Rise>
       <Body>Paste the contract. We point out clauses that often cost creators. This is guidance, not legal advice, and it can miss things.</Body>
       {problem ? <Notice error text={problem} /> : null}
       {warnings === null ? (

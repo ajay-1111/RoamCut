@@ -1,5 +1,6 @@
 // RoamCut. Author: Ajay Reddy Gopu
 import { useState } from 'react';
+import { Art } from '@/components/art';
 import { Body, Field, Notice, Panel, Pill, Rise, Screen, Title } from '@/components/ui';
 import { signOut } from '@/lib/push';
 import { useSession } from '@/lib/session';
@@ -25,6 +26,7 @@ export default function Guardian() {
 
   return (
     <Screen title="Ask a parent or guardian">
+      <Rise><Art name="letter" height={150} /></Rise>
       <Rise><Body>You need an adult to set up your account. You will always be able to see what they have switched on.</Body></Rise>
       <Rise order={1}>
         <Panel style={{ gap: 14 }}>

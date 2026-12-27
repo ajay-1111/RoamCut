@@ -2,6 +2,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
+import { Art } from '@/components/art';
 import { Clip } from '@/components/clip';
 import { Body, Choices, Field, Notice, Pill, Rise, Row, Screen, Switch, Title } from '@/components/ui';
 import { api, type Place } from '@/lib/api';
@@ -44,6 +45,7 @@ export default function Post() {
   if (done) {
     return (
       <Screen title="You are on the map">
+        <Art name="pin" height={170} />
         <Rise><Clip uri={url} style={{ height: 360, width: '100%' }} /></Rise>
         <Body>{when === 'now' ? 'People can see it now. It vanishes after 12 hours.' : 'It appears in 30 minutes and vanishes after 12 hours.'}</Body>
         <Pill kind="main" label="Open the map" onPress={() => router.replace('/map')} />

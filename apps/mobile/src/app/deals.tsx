@@ -1,9 +1,11 @@
 // RoamCut. Author: Ajay Reddy Gopu
-import { palette } from '@roamcut/shared';
+import { palette, tones } from '@roamcut/shared';
+import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Body, font, Notice, Pill, Rise, Screen, Tag, Title } from '@/components/ui';
+import { StyleSheet, Text, View } from 'react-native';
+import { Art } from '@/components/art';
+import { Body, font, Notice, Pill, Rise, Screen, Tag, Title, Touch } from '@/components/ui';
 import { payOf, sizeOf, STAGE, type Deal } from '@/lib/deals';
 import { supabase } from '@/lib/supabase';
 
@@ -23,17 +25,17 @@ export default function Deals() {
   return (
     <Screen back title="Brand deals">
       {failed && <Notice error text="We could not load deals. Try again." />}
-      {deals?.length === 0 && !failed && <Rise style={{ gap: 12 }}><Title small>No deals open right now</Title><Body>New ones arrive often. A media kit helps brands say yes faster.</Body></Rise>}
+      {deals?.length === 0 && !failed && <Rise style={{ gap: 12 }}><Art name="deal" height={210} /><Title small>No deals open right now</Title><Body>New ones arrive often. A media kit helps brands say yes faster.</Body></Rise>}
       {groups.filter((g) => g.list.length).map((group) => (
         <View key={group.title} style={{ gap: 12 }}>
           <Title small>{group.title}</Title>
           {group.list.map((deal, i) => (
             <Rise key={deal.id} order={i}>
-              <Pressable accessibilityRole="button" onPress={() => router.push(`/deal/${deal.id}`)} style={({ pressed }) => [styles.deal, pressed && { backgroundColor: palette.cream }]}>
+              <Touch onPress={() => router.push(`/deal/${deal.id}`)}><LinearGradient colors={tones[deal.fits ? 'honey' : 'caramel'].soft} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.deal}>
                 <View style={styles.top}><Text style={styles.name}>{deal.title}</Text><Text style={styles.pay}>{payOf(deal)}</Text></View>
                 <Body>{deal.business_name}</Body>
                 <View style={styles.tags}><Tag text={sizeOf(deal)} />{deal.application_status && <Tag text={STAGE[deal.application_status] ?? ''} />}</View>
-              </Pressable>
+              </LinearGradient></Touch>
             </Rise>
           ))}
         </View>
@@ -44,7 +46,7 @@ export default function Deals() {
 }
 
 const styles = StyleSheet.create({
-  deal: { borderColor: palette.outline, borderRadius: 26, borderWidth: 1.5, gap: 6, padding: 18 },
+  deal: { borderRadius: 26, gap: 6, padding: 18 },
   top: { flexDirection: 'row', gap: 12, justifyContent: 'space-between' },
   name: { color: palette.ink, flex: 1, fontFamily: font.semibold, fontSize: 18 },
   pay: { color: palette.ink, fontFamily: font.semibold, fontSize: 18, fontVariant: ['tabular-nums'] },

@@ -1,6 +1,7 @@
 // RoamCut. Author: Ajay Reddy Gopu
 import { SharedTools } from '@roamcut/shared';
 import { useState } from 'react';
+import { Art } from '@/components/art';
 import { Body, Field, Notice, Panel, Pill, Rise, Screen, Title } from '@/components/ui';
 import { useSession } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
@@ -31,6 +32,7 @@ export default function Age() {
 
   return (
     <Screen title="When were you born?">
+      <Rise><Art name="compass" height={150} /></Rise>
       <Rise><Body>You can only set this once, so check it before you continue. Nobody else sees it.</Body></Rise>
       <Rise order={1} style={{ gap: 12 }}>
         <Field label="Date of birth" placeholder="DD/MM/YYYY" keyboardType="numbers-and-punctuation" value={text} onChangeText={setText} onSubmitEditing={save} />

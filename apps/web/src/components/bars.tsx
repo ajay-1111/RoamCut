@@ -5,7 +5,7 @@ import { useId, useState } from 'react';
 
 type Series = { name: string; values: number[] };
 // Two series differ by lightness, which every kind of colour vision can tell apart.
-const FILLS = ['#6b4a36', '#e6cfae'];
+const FILLS = ['#a94a28', '#e08a2e'];
 const [W, H, BASE] = [640, 200, 176];
 
 /** Picks a tidy top for the axis: 1, 2 or 5 times a power of ten. */
@@ -41,7 +41,7 @@ export function Bars({ title, total, labels, series, show }: { title: string; to
         onPointerLeave={() => setAt(null)} onBlur={() => setAt(null)}
         onKeyDown={(e) => { if (e.key === 'ArrowRight') move((at ?? -1) + 1); if (e.key === 'ArrowLeft') move((at ?? labels.length) - 1); }}
       >
-        {[0.5, 1].map((part) => <line key={part} x1="0" x2={W} y1={BASE - part * 160} y2={BASE - part * 160} stroke="#e6dccf" />)}
+        {[0.5, 1].map((part) => <line key={part} x1="0" x2={W} y1={BASE - part * 160} y2={BASE - part * 160} stroke="#eedfce" />)}
         <text x="0" y="11" fontSize="13" fill="#57483f">{write(top)}</text>
         {labels.map((label, i) => {
           let y = BASE;

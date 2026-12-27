@@ -2,7 +2,7 @@
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
-import { Scene } from '@/components/scene';
+import { Art } from '@/components/art';
 import { Body, Field, Notice, Panel, Pill, Rise, Screen, Title } from '@/components/ui';
 import { useSettings } from '@/lib/settings';
 import { supabase } from '@/lib/supabase';
@@ -65,7 +65,7 @@ export default function SignIn() {
         <Panel style={{ gap: 16 }}>
           <Title small>RoamCut</Title>
           <Title>{'Roam somewhere.\nCut the film.'}</Title>
-          <Scene height={170} />
+          <Art name="river" height={170} />
         </Panel>
       </Rise>
       <Rise order={1} style={{ gap: 14 }}>

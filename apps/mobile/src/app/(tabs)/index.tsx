@@ -1,12 +1,13 @@
 // RoamCut. Author: Ajay Reddy Gopu
 import type { Tables } from '@roamcut/database';
-import { palette } from '@roamcut/shared';
+import { palette, tones } from '@roamcut/shared';
+import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect, type Href } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
-import { Icon, type IconName } from '@/components/icon';
-import { Scene } from '@/components/scene';
-import { Body, Panel, Pill, Rise, Screen, Title } from '@/components/ui';
+import { StyleSheet, View } from 'react-native';
+import { Icon, TONE, type IconName } from '@/components/icon';
+import { Art } from '@/components/art';
+import { Body, IconTile, Panel, Pill, Rise, Screen, Title, Touch } from '@/components/ui';
 import { useSession } from '@/lib/session';
 import { useSettings, type Settings } from '@/lib/settings';
 import { supabase } from '@/lib/supabase';
@@ -48,25 +49,26 @@ export default function Home() {
         <Panel style={{ gap: 14 }}>
           <View style={styles.top}>
             <Title small>RoamCut</Title>
-            <Pressable accessibilityRole="button" accessibilityLabel={news.length ? `Inbox, ${news.length} new` : 'Inbox'} onPress={() => router.push('/inbox')} style={styles.bell}>
-              <Icon name="inbox" />{news.length > 0 && <View style={styles.dot} />}
-            </Pressable>
+            <Touch accessibilityLabel={news.length ? `Inbox, ${news.length} new` : 'Inbox'} onPress={() => router.push('/inbox')}>
+              <View style={styles.bell}><Icon name="inbox" />{news.length > 0 && <View style={styles.dot} />}</View>
+            </Touch>
           </View>
           <Title>{creator ? `What are we making${name ? `, ${name}` : ''}?` : `Where to${name ? `, ${name}` : ' today'}?`}</Title>
-          <Scene height={180} />
+          <Art name="river" height={180} />
           {flags.spot_camera !== false && <Pill kind="main" label="Spot and film" onPress={() => router.push('/camera')} />}
         </Panel>
       </Rise>
       {news[0] && (
         <Rise order={1}>
-          <Pressable accessibilityRole="button" onPress={() => router.push('/inbox')} style={styles.news}>
+          <Touch onPress={() => router.push('/inbox')}><View style={styles.news}>
             <View style={styles.grow}><Title small>{news[0].title}</Title><Body>{news[0].body}</Body></View>
-            <Icon name="next" size={18} />
-          </Pressable>
+            <Icon name="next" size={18} color={palette.clay} />
+          </View></Touch>
         </Rise>
       )}
       {!profile?.onboarded_at && (
         <Rise order={1} style={styles.quiz}>
+          <Art name="compass" height={130} />
           <Title small>Make RoamCut yours</Title>
           <Body>Three quick questions put the right tools first.</Body>
           <Pill kind="solid" label="Take the 30-second quiz" onPress={() => router.push('/quiz')} />
@@ -75,11 +77,11 @@ export default function Home() {
       <View style={styles.grid}>
         {cards.map((card, i) => (
           <Rise key={card.name} order={i + 2} style={styles.card}>
-            <Pressable accessibilityRole="button" accessibilityLabel={card.name} onPress={() => router.push(card.to)} style={({ pressed }) => [styles.inside, pressed && { opacity: 0.7 }]}>
-              <View style={styles.icon}><Icon name={card.icon} /></View>
+            <Touch accessibilityLabel={card.name} onPress={() => router.push(card.to)} style={{ flex: 1 }}><LinearGradient colors={tones[TONE[card.icon] ?? 'honey'].soft} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.inside}>
+              <IconTile name={card.icon} />
               <Title small>{card.name}</Title>
               <Body>{card.about}</Body>
-            </Pressable>
+            </LinearGradient></Touch>
           </Rise>
         ))}
       </View>
@@ -90,12 +92,11 @@ export default function Home() {
 const styles = StyleSheet.create({
   top: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' },
   bell: { alignItems: 'center', backgroundColor: palette.white, borderRadius: 24, height: 46, justifyContent: 'center', width: 46 },
-  dot: { backgroundColor: palette.mocha, borderColor: palette.white, borderRadius: 8, borderWidth: 2, height: 14, position: 'absolute', right: 9, top: 9, width: 14 },
-  news: { alignItems: 'center', borderColor: palette.mocha, borderRadius: 24, borderWidth: 2, flexDirection: 'row', gap: 12, padding: 18 },
+  dot: { backgroundColor: palette.coral, borderColor: palette.white, borderRadius: 8, borderWidth: 2, height: 14, position: 'absolute', right: 9, top: 9, width: 14 },
+  news: { alignItems: 'center', borderColor: palette.apricot, borderRadius: 24, borderWidth: 2, flexDirection: 'row', gap: 12, padding: 18 },
   grow: { flex: 1, gap: 2 },
   quiz: { backgroundColor: palette.cream, borderRadius: 24, gap: 10, padding: 20 },
   grid: { flexDirection: 'row', flexGrow: 1, flexWrap: 'wrap', gap: 12 },
-  card: { backgroundColor: palette.cream, borderRadius: 24, flexBasis: '45%', flexGrow: 1 },
-  inside: { flex: 1, gap: 4, padding: 18 },
-  icon: { alignItems: 'center', backgroundColor: palette.biscuit, borderRadius: 18, height: 46, justifyContent: 'center', marginBottom: 8, width: 46 },
+  card: { flexBasis: '45%', flexGrow: 1 },
+  inside: { borderRadius: 26, flexGrow: 1, gap: 5, padding: 18 },
 });

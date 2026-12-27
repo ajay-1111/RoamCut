@@ -28,7 +28,7 @@ export default async function WorkPage() {
   const ready = (entries ?? []).filter((e) => e.ended_at && (e.status === 'DRAFT' || e.status === 'REJECTED'));
   return (
     <>
-      <Heading title="My work" />
+      <Heading title="My work" art="clapper" />
       <Messages />
       <div className="grid items-start gap-8 xl:grid-cols-2">
         <section className="soft-fill animate-rise rounded-lg p-6">

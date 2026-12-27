@@ -29,7 +29,7 @@ export default async function AccountPage() {
   const factor = factors?.totp.find((f) => f.status === 'verified');
   return (
     <>
-      <Heading title="Account" />
+      <Heading title="Account" art="shield" />
       <Messages />
       <div className="grid items-start gap-5 xl:grid-cols-2">
         <section className="soft-fill animate-rise rounded-lg p-6 sm:p-8">

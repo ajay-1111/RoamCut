@@ -4,6 +4,7 @@ import { palette } from '@roamcut/shared';
 import { Image } from 'react-native';
 import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Art } from '@/components/art';
 import { Body, Field, font, Notice, Pill, Rise, Screen, Tag, Title } from '@/components/ui';
 import { api, type OutfitDay } from '@/lib/api';
 import { choosePhotos, upload } from '@/lib/media';
@@ -124,6 +125,7 @@ export default function Outfits() {
         <>
           <Rise style={{ gap: 12 }}>
             <Title small>{items.length ? `Your wardrobe, ${items.length}` : 'Start with your clothes'}</Title>
+            {items.length === 0 && <Art name="suitcase" height={230} />}
             {items.length === 0 && <Body>Take a photo of each piece, up to ten at a time. RoamCut labels them, then matches them to the weather.</Body>}
             <View style={styles.grid}>{items.map((item) => <Photo key={item.id} uri={photos[item.id]} size={76} label={nameOf(item)} on={open === item.id} onPress={() => setOpen(open === item.id ? null : item.id)} />)}</View>
             {chosen && (

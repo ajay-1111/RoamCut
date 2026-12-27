@@ -1,17 +1,20 @@
 // RoamCut. Author: Ajay Reddy Gopu
 import type { Tables } from '@roamcut/database';
-import { palette, SharedTools } from '@roamcut/shared';
+import { palette, SharedTools, tones, type Tone } from '@roamcut/shared';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Platform, Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
-import { Body, Field, font, Notice, Panel, Pill, Rise, Row, Screen, Tag, Title } from '@/components/ui';
+import { Art } from '@/components/art';
+import { Body, Field, font, Notice, Panel, Pill, Rise, Row, Screen, Tag, tap, Title } from '@/components/ui';
 import { api, webUrl } from '@/lib/api';
 import { takePhoto } from '@/lib/media';
 import { useSession } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
 
+const TONES: Tone[] = ['honey', 'coral', 'apricot', 'caramel'];
 const COMMON = ['GBP', 'EUR', 'USD'];
 type Bill = Tables<'split_bills'>;
 type Person = Tables<'split_bill_participants'>;
@@ -136,6 +139,7 @@ export default function Split() {
         await supabase.from('split_bills').delete().eq('id', bill.id);
         setNotice({ text: 'We could not save this bill. Try again.', error: true });
       } else {
+        tap('done');
         setNotice({ text: 'Saved. Send each friend their link below.' });
         setTitle(''); setAmount(''); setNames([]);
         await Promise.all([load(), show(bill.id)]);
@@ -149,6 +153,7 @@ export default function Split() {
       {notice && <Notice {...notice} />}
       <Rise>
         <Panel>
+          {!minor && <Art name="receipt" height={150} />}
           <Body>{title.trim() || 'Shared bill'}</Body>
           <Text style={styles.total}>{minor === null ? 'Add the amount' : SharedTools.formatMoney(minor, currency)}</Text>
           {abroad && shares && <Body>{`${SharedTools.formatMoney(shares.reduce((a, b) => a + b, 0), home)} at a rate of ${usedRate}`}</Body>}
@@ -167,7 +172,7 @@ export default function Split() {
         <Title small>Who was there?</Title>
         {people.map((name, i) => (
           <Animated.View key={name} entering={FadeIn} exiting={FadeOut} layout={LinearTransition.springify().damping(18)} style={styles.person}>
-            <View style={styles.badge}><Text style={styles.initial}>{name[0]?.toUpperCase()}</Text></View>
+            <LinearGradient colors={tones[TONES[i % TONES.length]!].bold} style={styles.badge}><Text style={styles.initial}>{name[0]?.toUpperCase()}</Text></LinearGradient>
             <Text numberOfLines={1} style={styles.name}>{name}</Text>
             <Text style={styles.owes}>{shares ? SharedTools.formatMoney(shares[i] ?? 0, home) : ''}</Text>
             {i > 0 && (
@@ -208,13 +213,13 @@ const styles = StyleSheet.create({
   total: { color: palette.ink, fontFamily: font.medium, fontSize: 38, letterSpacing: -1 },
   row: { flexDirection: 'row', gap: 8 },
   fill: { flex: 1 },
-  person: { alignItems: 'center', backgroundColor: palette.ink, borderRadius: 999, flexDirection: 'row', gap: 12, minHeight: 56, paddingLeft: 8, paddingRight: 18 },
-  badge: { alignItems: 'center', backgroundColor: palette.vanilla, borderRadius: 20, height: 40, justifyContent: 'center', width: 40 },
+  person: { alignItems: 'center', backgroundColor: palette.cream, borderRadius: 999, flexDirection: 'row', gap: 12, minHeight: 56, paddingLeft: 8, paddingRight: 18 },
+  badge: { alignItems: 'center', borderRadius: 20, height: 40, justifyContent: 'center', width: 40 },
   initial: { color: palette.ink, fontFamily: font.semibold, fontSize: 17 },
-  name: { color: palette.white, flex: 1, fontFamily: font.medium, fontSize: 17 },
-  owes: { color: palette.white, fontFamily: font.medium, fontSize: 17, fontVariant: ['tabular-nums'] },
+  name: { color: palette.ink, flex: 1, fontFamily: font.medium, fontSize: 17 },
+  owes: { color: palette.ink, fontFamily: font.medium, fontSize: 17, fontVariant: ['tabular-nums'] },
   setup: { backgroundColor: palette.cream, borderRadius: 24, gap: 10, padding: 18 },
   owing: { alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingBottom: 12, paddingLeft: 62 },
   debtor: { color: palette.ink, flexBasis: '100%', fontFamily: font.medium, fontSize: 16 },
-  remove: { color: palette.vanilla, fontFamily: font.medium, fontSize: 14 },
+  remove: { color: palette.clay, fontFamily: font.medium, fontSize: 14 },
 });

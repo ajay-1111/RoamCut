@@ -33,7 +33,7 @@ export function ScriptView({ script }: { script: Script }) {
 
 const styles = StyleSheet.create({
   line: { alignItems: 'flex-start', flexDirection: 'row', gap: 14 },
-  number: { backgroundColor: palette.mocha, borderRadius: 15, color: palette.white, fontFamily: font.semibold, fontSize: 15, height: 30, lineHeight: 30, overflow: 'hidden', textAlign: 'center', width: 30 },
+  number: { backgroundColor: palette.clay, borderRadius: 15, color: palette.white, fontFamily: font.semibold, fontSize: 15, height: 30, lineHeight: 30, overflow: 'hidden', textAlign: 'center', width: 30 },
   say: { color: palette.ink, flex: 1, fontFamily: font.medium, fontSize: 20, lineHeight: 28 },
   fact: { backgroundColor: palette.cream, borderRadius: 24, gap: 8, padding: 18 },
 });

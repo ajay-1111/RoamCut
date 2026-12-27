@@ -27,7 +27,7 @@ export async function PortalShell({ href, children }: { href: string; children: 
               aria-current={portal.href === href ? 'page' : undefined}
               className={cn(
                 'flex h-12 shrink-0 items-center rounded-full px-5 font-medium transition hover:bg-card/60 active:scale-95',
-                portal.href === href && 'bg-card text-primary hover:bg-card',
+                portal.href === href && 'bg-card text-primary shadow-[0_6px_18px_-10px_rgb(180_83_44/0.6)] hover:bg-card',
               )}
             >
               {portal.label}

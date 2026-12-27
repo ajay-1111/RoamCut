@@ -29,7 +29,7 @@ export default async function PartnerPage({ searchParams }: { searchParams: Prom
   if (!partner) return <><Heading title="Partner portal" /><Empty>This account has no business yet. Apply on the <Link href="/account" className="font-medium text-primary underline">Account page</Link>.</Empty></>;
   return (
     <>
-      <Heading title={partner.business_name}>{partner.verification !== 'VERIFIED' && <Tag>{partner.verification === 'PENDING' ? 'Waiting for approval' : 'Not approved'}</Tag>}</Heading>
+      <Heading title={partner.business_name} art="ticket">{partner.verification !== 'VERIFIED' && <Tag>{partner.verification === 'PENDING' ? 'Waiting for approval' : 'Not approved'}</Tag>}</Heading>
       <Views base="/partner" now={view} items={VIEWS} />
       <Messages />
       {view === 'today' && <Results partner={partner.id} days={[7, 30, 90].includes(Number(days)) ? Number(days) : 7} />}
@@ -61,7 +61,7 @@ async function Results({ partner, days }: { partner: string; days: number }) {
           <Funnel steps={[{ name: 'Saw an offer', value: Number(r.seen) }, { name: 'Opened it', value: Number(r.opened) }, { name: 'Took a pass', value: Number(r.taken) }, { name: 'Used it', value: Number(r.used) }]} />
           <p className="mt-4 text-muted-foreground">Each person counts once per offer per day. Someone can take a pass without opening the offer first.</p>
         </section>
-        <div className="grid gap-3 sm:grid-cols-3 xl:grid-cols-1">{cards.map((c) => <Card key={c.name} className="animate-rise"><CardTitle>{c.name}</CardTitle><p className="mt-1 text-3xl font-medium tracking-tight">{c.value}</p><p className="text-muted-foreground">{c.note}</p></Card>)}</div>
+        <div className="grid gap-3 sm:grid-cols-3 xl:grid-cols-1">{cards.map((c, i) => <Card key={c.name} tone={i} className="animate-rise"><CardTitle>{c.name}</CardTitle><p className="mt-1 text-3xl font-medium tracking-tight">{c.value}</p><p className="text-muted-foreground">{c.note}</p></Card>)}</div>
       </div>
     </>
   );
@@ -89,7 +89,7 @@ async function Offers({ partner }: { partner: string }) {
     <div className="grid items-start gap-8 2xl:grid-cols-2">
       <OfferForm partner={partner} venues={named} />
       <section><h2 className="mb-3 text-2xl">Your offers</h2>
-        {!offers?.length && <Empty>Nothing yet. Your first offer appears on the map as soon as you put it live.</Empty>}
+        {!offers?.length && <Empty art="ticket">Nothing yet. Your first offer appears on the map as soon as you put it live.</Empty>}
         <ul>{offers?.map((o) => (
           <li key={o.id} className="flex flex-wrap items-center justify-between gap-3 border-b py-4">
             <div className="min-w-0"><p className="font-medium">{o.title} <Tag strong={o.status === 'LIVE'}>{say(o.status)}</Tag></p><p className="text-muted-foreground">{about(o)}</p></div>
@@ -105,7 +105,7 @@ async function Offers({ partner }: { partner: string }) {
 async function Creators({ partner }: { partner: string }) {
   const supabase = await createClient();
   const { data } = await supabase.rpc('partner_applicants', { partner });
-  if (!data?.length) return <Empty>No applications yet. Add a creator brief under Offers.</Empty>;
+  if (!data?.length) return <Empty art="deal">No applications yet. Add a creator brief under Offers.</Empty>;
   return (
     <ul className="grid gap-4 xl:grid-cols-2">
       {data.map((a) => {
@@ -138,7 +138,7 @@ async function Venues({ partner, find }: { partner: string; find: string }) {
   return (
     <div className="grid items-start gap-8 xl:grid-cols-2">
       <section><h2 className="mb-3 text-2xl">Your venues</h2>
-        {!venues?.length && <Empty>None yet. Find your place and send a claim.</Empty>}
+        {!venues?.length && <Empty art="pin">None yet. Find your place and send a claim.</Empty>}
         <ul>{venues?.map((v) => <li key={v.id} className="flex items-center justify-between gap-3 border-b py-4"><span className="font-medium">{spots?.find((s) => s.id === v.spot_id)?.label ?? 'Venue'}</span><Tag strong={v.verification === 'VERIFIED'}>{v.verification === 'VERIFIED' ? 'Approved' : v.verification === 'PENDING' ? 'Being checked' : 'Not approved'}</Tag></li>)}</ul>
       </section>
       <section><h2 className="mb-3 text-2xl">Claim a venue</h2>
@@ -167,7 +167,7 @@ async function Money({ me }: { me: string }) {
         {payouts.ok && !payouts.data.ready && <ActionForm action={setUpPayouts} className="mt-4 grid gap-3"><Button className="justify-self-start">{payouts.data.started ? 'Finish setting up' : 'Set up getting paid'}</Button></ActionForm>}
       </section>
       <section><h2 className="mb-3 text-2xl">Payments</h2>
-        {!mine.length && <Empty>Payments appear here once they clear.</Empty>}
+        {!mine.length && <Empty art="receipt">Payments appear here once they clear.</Empty>}
         <ul>{mine.map((p) => <li key={p.id} className="flex items-center justify-between gap-3 border-b py-4"><span><b className="block font-medium">{p.description}</b><span className="text-muted-foreground">{`${p.paid_at ? day(p.paid_at) : ''}${p.status === 'REFUNDED' ? ', refunded' : ''}${p.payee_id === me && p.fee_minor ? `, fee ${money(p.fee_minor, p.currency)}` : ''}`}</span></span><b className="font-semibold">{p.payee_id === me ? money(p.amount_minor - p.fee_minor, p.currency) : `-${money(p.amount_minor, p.currency)}`}</b></li>)}</ul>
       </section>
     </div>

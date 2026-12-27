@@ -5,6 +5,7 @@ import { router, useFocusEffect } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { Art } from '@/components/art';
 import { Clip } from '@/components/clip';
 import { Body, font, Notice, Panel, Pill, Rise, Row, Screen, Switch, Title } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -97,6 +98,7 @@ export default function Studio() {
       </Rise>
       <Rise order={2} style={{ gap: 4 }}>
         <Title small>Your work</Title>
+        {items?.length === 0 && <Art name="clapper" height={170} />}
         {items?.length === 0 && <Body>Scripts and clips you save appear here. Only you can see them.</Body>}
         {items?.map((item) => (
           <View key={item.id}>

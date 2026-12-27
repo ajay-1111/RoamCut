@@ -2,6 +2,7 @@
 import { SharedTools } from '@roamcut/shared';
 import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
+import { Art } from '@/components/art';
 import { Body, Notice, Panel, Pill, Rise, Screen, Title } from '@/components/ui';
 import { api } from '@/lib/api';
 import { planOf } from '@/lib/plan';
@@ -35,6 +36,7 @@ export default function Plan() {
 
   return (
     <Screen back title="Your plan">
+      <Rise><Art name="deal" height={170} /></Rise>
       {notice && <Notice {...notice} />}
       <Rise><Panel><Title>{plan}</Title><Body>{`${plan === 'Free' ? aiPerDay.free : aiPerDay.paid} AI requests a day${until ? `, until ${until}` : ''}.`}</Body></Panel></Rise>
       <Rise order={1} style={{ gap: 4 }}>

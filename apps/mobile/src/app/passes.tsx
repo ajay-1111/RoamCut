@@ -5,7 +5,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
-import { Scene } from '@/components/scene';
+import { Art } from '@/components/art';
 import { Body, font, Notice, Panel, Pill, Rise, Screen, Tag, Title } from '@/components/ui';
 import { supabase } from '@/lib/supabase';
 
@@ -39,7 +39,7 @@ export default function Passes() {
     <Screen back title="Your passes">
       {failed && <Notice error text="We could not load your passes. Try again." />}
       {passes?.length === 0 && (
-        <Rise style={{ gap: 14 }}><Scene height={220} /><Title small>No passes yet</Title><Body>Find one on the live map. Many are free.</Body><Pill kind="main" label="Open the map" onPress={() => router.navigate('/map')} /></Rise>
+        <Rise style={{ gap: 14 }}><Art name="ticket" height={220} /><Title small>No passes yet</Title><Body>Find one on the live map. Many are free.</Body><Pill kind="main" label="Open the map" onPress={() => router.navigate('/map')} /></Rise>
       )}
       {ready.map((p, i) => (
         <Rise key={p.id} order={i}>

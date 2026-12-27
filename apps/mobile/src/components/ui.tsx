@@ -1,15 +1,16 @@
 // RoamCut. Author: Ajay Reddy Gopu
-import { palette } from '@roamcut/shared';
+import { palette, tones, type Tone } from '@roamcut/shared';
+import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
-  Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View,
-  type StyleProp, type TextInputProps, type TextStyle, type ViewStyle,
+  Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View,
+  type PressableProps, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle,
 } from 'react-native';
-import Animated, { FadeInDown, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import Animated, { FadeInDown, FadeInUp, LinearTransition, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Icon, type IconName } from './icon';
+import { Icon, TONE, type IconName } from './icon';
 
 export const font = {
   regular: 'InstrumentSans_400Regular',
@@ -17,10 +18,40 @@ export const font = {
   semibold: 'InstrumentSans_600SemiBold',
 };
 
+/** A light tap that the hand can feel. Browsers do not have it. */
+export function tap(kind: 'light' | 'done' = 'light') {
+  if (Platform.OS === 'web') return;
+  if (kind === 'done') void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+  else void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+}
+
+/** Anything that can be pressed: it dips under the finger, then springs back. */
+export function Touch({ children, style, onPress, ...rest }: Omit<PressableProps, 'style' | 'children'> & { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  const scale = useSharedValue(1);
+  const pressed = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+  return (
+    <Animated.View style={[pressed, style]}>
+      <Pressable
+        accessibilityRole="button" {...rest} style={{ flexGrow: 1 }}
+        onPress={(event) => { tap(); onPress?.(event); }}
+        onPressIn={() => { scale.value = withTiming(0.96, { duration: 90 }); }}
+        onPressOut={() => { scale.value = withSpring(1, { damping: 11, stiffness: 220 }); }}
+      >
+        {children}
+      </Pressable>
+    </Animated.View>
+  );
+}
+
+/** An icon on its own small sunset. */
+export function IconTile({ name, size = 48 }: { name: IconName; size?: number }) {
+  return <LinearGradient colors={tones[TONE[name] ?? 'honey'].bold} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ alignItems: 'center', borderRadius: size * 0.38, height: size, justifyContent: 'center', width: size }}><Icon name={name} /></LinearGradient>;
+}
+
 /** Slides content up in turn. Reanimated skips this when the phone asks for less motion. */
 export function Rise({ order = 0, style, children }: { order?: number; style?: StyleProp<ViewStyle>; children: ReactNode }) {
   return (
-    <Animated.View entering={FadeInDown.delay(order * 70).springify().damping(18)} style={style}>
+    <Animated.View entering={FadeInDown.delay(order * 60).springify().damping(18)} layout={LinearTransition.springify().damping(20)} style={style}>
       {children}
     </Animated.View>
   );
@@ -81,9 +112,9 @@ export function Pill({ label, onPress, kind = 'quiet', disabled, small, style }:
     <Animated.View style={[pressed, disabled && styles.disabled, style]}>
       <Pressable
         accessibilityRole="button" accessibilityState={{ disabled, selected: kind === 'chosen' }}
-        disabled={disabled} onPress={onPress}
-        onPressIn={() => { scale.value = withSpring(0.95); }}
-        onPressOut={() => { scale.value = withSpring(1, { damping: 9 }); }}
+        disabled={disabled} onPress={() => { tap(); onPress(); }}
+        onPressIn={() => { scale.value = withTiming(0.95, { duration: 90 }); }}
+        onPressOut={() => { scale.value = withSpring(1, { damping: 9, stiffness: 220 }); }}
       >
         {kind === 'main' ? (
           <LinearGradient colors={palette.accent} locations={palette.accentStops} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0.2 }} style={[styles.pill, small && styles.compact]}>
@@ -103,8 +134,8 @@ export function Toggle({ label, on, disabled, onChange }: { label: string; on: b
   useEffect(() => { at.value = withSpring(on ? 24 : 0, { damping: 16 }); }, [at, on]);
   const knob = useAnimatedStyle(() => ({ transform: [{ translateX: at.value }] }));
   return (
-    <Pressable accessibilityRole="switch" accessibilityLabel={label} accessibilityState={{ checked: on, disabled }} aria-checked={on} disabled={disabled} hitSlop={8} onPress={() => onChange(!on)}>
-      <View style={[styles.track, { backgroundColor: on ? palette.mocha : palette.outline }]}>
+    <Pressable accessibilityRole="switch" accessibilityLabel={label} accessibilityState={{ checked: on, disabled }} aria-checked={on} disabled={disabled} hitSlop={8} onPress={() => { tap(); onChange(!on); }}>
+      <View style={[styles.track, { backgroundColor: on ? palette.clay : palette.outline }]}>
         <Animated.View style={[styles.knob, knob]} />
       </View>
     </Pressable>
@@ -114,7 +145,7 @@ export function Toggle({ label, on, disabled, onChange }: { label: string; on: b
 /** Soft panel that fades from foam to biscuit. */
 export function Panel({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   return (
-    <LinearGradient colors={[palette.foam, palette.biscuit]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.panel, style]}>
+    <LinearGradient colors={palette.dawn} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.panel, style]}>
       {children}
     </LinearGradient>
   );
@@ -123,11 +154,11 @@ export function Panel({ children, style }: { children: ReactNode; style?: StyleP
 /** A row that opens another screen. */
 export function Row({ icon, name, about, badge, onPress }: { icon: IconName; name: string; about?: string; badge?: string; onPress: () => void }) {
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.row, pressed && { backgroundColor: palette.cream }]}>
-      <View style={styles.rowIcon}><Icon name={icon} /></View>
+    <Touch onPress={onPress}><View style={styles.row}>
+      <IconTile name={icon} />
       <View style={styles.grow}><Text style={styles.rowName}>{name}</Text>{!!about && <Text style={styles.small}>{about}</Text>}</View>
-      {badge ? <View style={{ alignSelf: 'center' }}><Tag text={badge} /></View> : <Icon name="next" size={18} />}
-    </Pressable>
+      {badge ? <View style={{ alignSelf: 'center' }}><Tag text={badge} /></View> : <Icon name="next" size={18} color={palette.clay} />}
+    </View></Touch>
   );
 }
 
@@ -157,10 +188,11 @@ export function Switch({ name, about, on, disabled, onChange }: { name: string; 
 
 /** A labelled text box. */
 export function Field({ label, ...input }: TextInputProps & { label: string }) {
+  const [focused, setFocused] = useState(false);
   return (
     <View style={styles.field}>
       <Text style={styles.label}>{label}</Text>
-      <TextInput accessibilityLabel={label} placeholderTextColor={palette.outline} {...input} style={[styles.input, input.multiline && styles.tall, input.style]} />
+      <TextInput accessibilityLabel={label} placeholderTextColor={palette.outline} selectionColor={palette.clay} {...input} onFocus={(e) => { setFocused(true); input.onFocus?.(e); }} onBlur={(e) => { setFocused(false); input.onBlur?.(e); }} style={[styles.input, focused && styles.focused, input.multiline && styles.tall, input.style]} />
     </View>
   );
 }
@@ -168,9 +200,9 @@ export function Field({ label, ...input }: TextInputProps & { label: string }) {
 /** Says what happened. Errors use weight and a border, because the palette has no red. */
 export function Notice({ text, error }: { text: string; error?: boolean }) {
   return (
-    <View accessibilityLiveRegion="polite" style={[styles.notice, error && styles.noticeError]}>
+    <Animated.View entering={FadeInUp.springify().damping(16)} accessibilityLiveRegion="polite" style={[styles.notice, error && styles.noticeError]}>
       <Text style={[styles.body, { color: palette.ink, fontFamily: error ? font.semibold : font.medium }]}>{text}</Text>
-    </View>
+    </Animated.View>
   );
 }
 
@@ -184,10 +216,10 @@ const styles = StyleSheet.create({
   pill: { alignItems: 'center', borderRadius: 999, justifyContent: 'center', minHeight: 50, paddingHorizontal: 22 },
   pillText: { fontFamily: font.medium, fontSize: 16 },
   compact: { minHeight: 46, paddingHorizontal: 13 },
-  solid: { backgroundColor: palette.mocha },
+  solid: { backgroundColor: palette.clay },
   quiet: { backgroundColor: palette.cream },
   outline: { backgroundColor: palette.white, borderColor: palette.outline, borderWidth: 1.5 },
-  chosen: { backgroundColor: palette.ink },
+  chosen: { backgroundColor: palette.mocha },
   disabled: { opacity: 0.65 },
   track: { borderRadius: 18, height: 36, justifyContent: 'center', padding: 4, width: 60 },
   knob: { backgroundColor: palette.white, borderRadius: 14, height: 28, width: 28 },
@@ -198,12 +230,12 @@ const styles = StyleSheet.create({
     backgroundColor: palette.white, borderColor: palette.outline, borderRadius: 999, borderWidth: 1.5,
     color: palette.ink, fontFamily: font.regular, fontSize: 17, minHeight: 52, paddingHorizontal: 20,
   },
+  focused: { backgroundColor: palette.foam, borderColor: palette.clay, borderWidth: 2 },
   tall: { borderRadius: 26, minHeight: 120, paddingVertical: 14, textAlignVertical: 'top' },
   header: { alignItems: 'center', flexDirection: 'row', gap: 12 },
   back: { alignItems: 'center', backgroundColor: palette.cream, borderRadius: 24, height: 46, justifyContent: 'center', width: 46 },
   grow: { flex: 1, minWidth: 0 },
   row: { alignItems: 'center', borderRadius: 24, flexDirection: 'row', gap: 14, marginHorizontal: -8, minHeight: 66, paddingHorizontal: 8, paddingVertical: 8 },
-  rowIcon: { alignItems: 'center', backgroundColor: palette.biscuit, borderRadius: 18, height: 48, justifyContent: 'center', width: 48 },
   rowName: { color: palette.ink, fontFamily: font.semibold, fontSize: 17 },
   small: { color: palette.muted, fontFamily: font.regular, fontSize: 15, lineHeight: 21 },
   tag: { alignSelf: 'flex-start', backgroundColor: palette.biscuit, borderRadius: 999, paddingHorizontal: 13, paddingVertical: 6 },
@@ -211,6 +243,6 @@ const styles = StyleSheet.create({
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   choice: { flexGrow: 1 },
   switch: { alignItems: 'center', borderBottomColor: palette.line, borderBottomWidth: 1, flexDirection: 'row', gap: 14, paddingVertical: 14 },
-  notice: { backgroundColor: palette.cream, borderColor: palette.cream, borderRadius: 22, borderWidth: 2, paddingHorizontal: 18, paddingVertical: 13 },
+  notice: { backgroundColor: palette.biscuit, borderColor: palette.biscuit, borderRadius: 22, borderWidth: 2, paddingHorizontal: 18, paddingVertical: 13 },
   noticeError: { borderColor: palette.espresso },
 });

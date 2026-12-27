@@ -10,8 +10,8 @@ from fpdf import FPDF
 from roamcut_api.shared.tools import SharedTools
 
 FONTS = Path(__file__).parent.parent / "assets"
-INK, MUTED, MOCHA = (46, 31, 24), (87, 72, 63), (107, 74, 54)
-CREAM, LINE, WHITE = (247, 241, 233), (230, 220, 207), (255, 255, 255)
+INK, MUTED, CLAY = (46, 31, 24), (87, 72, 63), (180, 83, 44)
+CREAM, LINE, WHITE = (255, 236, 214), (238, 223, 206), (255, 255, 255)
 PAY = [("Basic pay", "base_pay_minor"), ("Overtime", "overtime_minor"), ("Bonus", "bonus_minor")]
 TAKEN = [
     ("Income tax", "income_tax_minor"),
@@ -43,7 +43,7 @@ def make_payslip(slip: dict[str, Any], employee: dict[str, Any]) -> bytes:
 
     page.set_fill_color(*CREAM)
     page.rect(0, 0, 210, 62, style="F")
-    text("RoamCut", 13, MOCHA, bold=True)
+    text("RoamCut", 13, CLAY, bold=True)
     page.ln(6)
     text("Payslip", 26, bold=True)
     page.ln(3)
@@ -79,7 +79,7 @@ def make_payslip(slip: dict[str, Any], employee: dict[str, Any]) -> bytes:
     table("Pay", PAY, "gross_minor", "Total pay")
     table("Deductions", TAKEN, "deductions_minor", "Total deductions")
     top = page.get_y()
-    page.set_fill_color(*MOCHA)
+    page.set_fill_color(*CLAY)
     page.rect(20, top, 170, 22, style="F", round_corners=True, corner_radius=8)
     page.set_xy(28, top + 6)
     page.set_text_color(*WHITE)

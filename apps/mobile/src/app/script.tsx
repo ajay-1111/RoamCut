@@ -1,6 +1,7 @@
 // RoamCut. Author: Ajay Reddy Gopu
 import { useState } from 'react';
 import { ScriptView } from '@/components/script-view';
+import { Art } from '@/components/art';
 import { Body, Field, Notice, Pill, Rise, Screen } from '@/components/ui';
 import { api, type Script } from '@/lib/api';
 import { useSession } from '@/lib/session';
@@ -39,6 +40,7 @@ export default function WriteScript() {
 
   return (
     <Screen back title="Write a script">
+      <Rise><Art name="clapper" height={150} /></Rise>
       <Rise style={{ gap: 12 }}>
         <Field label="What is it about?" placeholder="The history of espresso" maxLength={120} value={topic} onChangeText={setTopic} onSubmitEditing={() => topic.trim().length > 2 && void write(topic)} />
         <Pill kind="main" disabled={busy || topic.trim().length < 3} label={busy ? 'Checking the facts…' : script ? 'Write another' : 'Write it'} onPress={() => void write(topic)} />

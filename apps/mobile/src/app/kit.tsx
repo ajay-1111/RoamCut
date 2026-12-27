@@ -2,6 +2,7 @@
 import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
 import { useState } from 'react';
+import { Art } from '@/components/art';
 import { Body, Field, Notice, Pill, Rise, Screen, Switch } from '@/components/ui';
 import { webUrl } from '@/lib/api';
 import { useSession } from '@/lib/session';
@@ -31,6 +32,7 @@ export default function Kit() {
 
   return (
     <Screen back title="Media kit">
+      <Rise><Art name="deal" height={150} /></Rise>
       {notice && <Notice {...notice} />}
       <Rise style={{ gap: 14 }}>
         <Field label="Your link name" placeholder="mayafilms" autoCapitalize="none" autoCorrect={false} maxLength={31} value={handle} onChangeText={setHandle} />

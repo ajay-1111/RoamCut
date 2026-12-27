@@ -3,7 +3,7 @@ import type { Tables } from '@roamcut/database';
 import { palette } from '@roamcut/shared';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Scene } from '@/components/scene';
+import { Art } from '@/components/art';
 import { Body, Notice, Panel, Pill, Rise, Screen, Title } from '@/components/ui';
 import { useSession } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
@@ -46,7 +46,7 @@ export default function Inbox() {
     <Screen back title="Inbox">
       {failed && <Notice error text="That did not work. Check your connection and try again." />}
       {items?.length === 0 && (
-        <Rise style={{ gap: 14 }}><Scene height={200} /><Title small>Nothing new</Title><Body>Replies and account messages will appear here.</Body></Rise>
+        <Rise style={{ gap: 14 }}><Art name="letter" height={200} /><Title small>Nothing new</Title><Body>Replies and account messages will appear here.</Body></Rise>
       )}
       {items?.map((item, i) => (
         <Rise key={item.id} order={Math.min(i, 6)}>

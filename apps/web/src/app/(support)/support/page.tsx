@@ -34,7 +34,7 @@ export default async function SupportPage({ searchParams }: { searchParams: Prom
   return (
     <>
       <KeepFresh seconds={15} />
-      <Heading title="Support desk" />
+      <Heading title="Support desk" art="letter" />
       <Views base="/support" now={view} items={VIEWS} />
       {view === 'new' ? <NewIncident /> : (
         <div className="grid items-start gap-8 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
@@ -55,7 +55,7 @@ export default async function SupportPage({ searchParams }: { searchParams: Prom
               ))}
             </ul>
           </div>
-          {id ? <Detail id={id} back={`/support?view=${view}`} staff={staff ?? []} /> : <div className="max-2xl:hidden"><Empty>Choose an incident to see its timeline and reply.</Empty></div>}
+          {id ? <Detail id={id} back={`/support?view=${view}`} staff={staff ?? []} /> : <div className="max-2xl:hidden"><Empty art="letter">Choose an incident to see its timeline and reply.</Empty></div>}
         </div>
       )}
     </>

@@ -1,7 +1,7 @@
 -- RoamCut. Author: Ajay Reddy Gopu
 -- Made-up people and records for `npm run demo`. Never load this into a real project.
 insert into auth.users (id, email, raw_user_meta_data) values
-  ('00000000-0000-4000-8000-000000000001', 'admin@demo.test', '{"display_name": "Ajay Gopu"}'),
+  ('00000000-0000-4000-8000-000000000001', 'admin@demo.test', '{"display_name": "Ajay Reddy Gopu"}'),
   ('00000000-0000-4000-8000-000000000002', 'support@demo.test', '{"display_name": "Sam Reid"}'),
   ('00000000-0000-4000-8000-000000000003', 'hr@demo.test', '{"display_name": "Lucy Wren"}'),
   ('00000000-0000-4000-8000-000000000004', 'cafe@demo.test', '{"display_name": "Ines Costa"}'),

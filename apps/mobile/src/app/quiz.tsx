@@ -2,6 +2,7 @@
 import type { Enums } from '@roamcut/database';
 import { useState } from 'react';
 import { router } from 'expo-router';
+import { Art } from '@/components/art';
 import { Body, Notice, Pill, Rise, Screen, Title } from '@/components/ui';
 import { useSession } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
@@ -34,6 +35,7 @@ export default function Quiz() {
 
   return (
     <Screen back title={question?.ask ?? 'One moment'}>
+      <Rise><Art name="compass" height={190} /></Rise>
       <Body>{question ? `Question ${picked.length + 1} of ${QUESTIONS.length}. You can change this any time.` : 'Setting up your home screen.'}</Body>
       {failed && <Notice error text="We could not save that. Try again." />}
       {question?.answers.map((a, i) => (

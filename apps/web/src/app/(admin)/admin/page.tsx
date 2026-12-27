@@ -32,7 +32,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const shown = VIEWS.find((v) => v.view === view) ?? VIEWS[0]!;
   return (
     <>
-      <Heading title={shown.view === 'overview' ? 'Executive overview' : shown.label} />
+      <Heading title={shown.view === 'overview' ? 'Executive overview' : shown.label} art="compass" />
       <Views base="/admin" now={shown.view} items={VIEWS} />
       {shown.view === 'overview' && <Overview days={RANGES.includes(Number(days)) ? Number(days) : 30} />}
       {shown.view === 'people' && <People find={find} />}
@@ -70,12 +70,12 @@ async function Overview({ days }: { days: number }) {
     <>
       <KeepFresh seconds={60} />
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        {RANGES.map((n) => <Link key={n} href={`/admin?days=${n}`} aria-current={n === days ? 'true' : undefined} className={cn('flex h-11 items-center rounded-full border border-input px-5 text-[15px] font-medium transition active:scale-95', n === days ? 'border-foreground bg-foreground text-primary-foreground' : 'hover:bg-accent')}>{`${n} days`}</Link>)}
+        {RANGES.map((n) => <Link key={n} href={`/admin?days=${n}`} aria-current={n === days ? 'true' : undefined} className={cn('flex h-11 items-center rounded-full border border-input px-5 text-[15px] font-medium transition active:scale-95', n === days ? 'border-chosen bg-chosen text-primary-foreground' : 'hover:bg-accent')}>{`${n} days`}</Link>)}
         <Button asChild variant="outline" size="sm" className="ml-auto"><a href={`/admin/export?days=${days}`} download>Download CSV</a></Button>
       </div>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {cards.map((card, i) => (
-          <Card key={card.name} className="animate-rise" style={{ animationDelay: `${i * 60}ms` }}>
+          <Card key={card.name} tone={i} className="animate-rise" style={{ animationDelay: `${i * 60}ms` }}>
             <CardTitle>{card.name}</CardTitle>
             <p className="mt-2 text-4xl font-medium tracking-tight">{card.value}</p>
             <p className="mt-1 text-muted-foreground">{card.note}</p>

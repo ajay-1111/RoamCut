@@ -72,7 +72,7 @@ export default function Ticket() {
 
 const styles = StyleSheet.create({
   note: { borderRadius: 24, gap: 4, maxWidth: '88%', padding: 16 },
-  own: { alignSelf: 'flex-end', backgroundColor: palette.mocha },
+  own: { alignSelf: 'flex-end', backgroundColor: palette.clay },
   theirs: { alignSelf: 'flex-start', backgroundColor: palette.cream },
   who: { color: palette.ink, fontFamily: font.semibold, fontSize: 15 },
   words: { color: palette.ink, fontFamily: font.regular, fontSize: 16, lineHeight: 23 },

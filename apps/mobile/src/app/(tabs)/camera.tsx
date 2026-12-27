@@ -7,7 +7,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeInDown, SlideInDown } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '@/components/icon';
-import { Scene } from '@/components/scene';
+import { Art } from '@/components/art';
 import { ScriptView } from '@/components/script-view';
 import { Body, font, goBack, Notice, Pill, Screen } from '@/components/ui';
 import { api, type Light, type Script } from '@/lib/api';
@@ -86,7 +86,7 @@ export default function Camera() {
   if (!cameraAllowed.granted) {
     return (
       <Screen back title="Spot and film">
-        <Scene height={260} />
+        <Art name="camera" height={260} />
         <Body>Point your camera at a place. RoamCut finds checked facts about it, writes three short lines to say and tells you where to stand.</Body>
         <Pill kind="main" label={cameraAllowed.canAskAgain ? 'Allow the camera' : 'Allow the camera in Settings'} disabled={!cameraAllowed.canAskAgain} onPress={() => void askCamera()} />
         <Pill label="Choose a clip instead" onPress={() => void choose()} />
@@ -135,7 +135,7 @@ const styles = StyleSheet.create({
   sheet: { backgroundColor: palette.white, borderTopLeftRadius: 32, borderTopRightRadius: 32, gap: 16, padding: 22, paddingBottom: 34 },
   controls: { alignItems: 'center', flexDirection: 'row', gap: 12, justifyContent: 'space-between' },
   side: { flex: 1 },
-  shutter: { alignItems: 'center', borderColor: palette.mocha, borderRadius: 38, borderWidth: 4, height: 76, justifyContent: 'center', width: 76 },
-  start: { backgroundColor: palette.mocha, borderRadius: 28, height: 56, width: 56 },
-  stop: { backgroundColor: palette.espresso, borderRadius: 8, height: 30, width: 30 },
+  shutter: { alignItems: 'center', borderColor: palette.clay, borderRadius: 38, borderWidth: 4, height: 76, justifyContent: 'center', width: 76 },
+  start: { backgroundColor: palette.coral, borderRadius: 28, height: 56, width: 56 },
+  stop: { backgroundColor: palette.coral, borderRadius: 8, height: 30, width: 30 },
 });
