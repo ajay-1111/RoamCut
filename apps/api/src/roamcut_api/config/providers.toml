@@ -89,16 +89,28 @@ label = "Frankfurter"
 class = "rates:FrankfurterRates"
 settings = { base_url = "https://api.frankfurter.dev" }
 
-[jobs.social]
-label = "Follower counts"
+[jobs.youtube]
+label = "YouTube follower counts"
 active = "youtube"
 enabled = true
 auto_failover = false
-[jobs.social.options.youtube]
+[jobs.youtube.options.youtube]
 label = "YouTube"
 class = "social:YouTubeSocial"
 secrets = { api_key = "YOUTUBE_API_KEY" }
 settings = { base_url = "https://www.googleapis.com" }
+
+[jobs.instagram]
+label = "Instagram follower counts"
+active = "instagram"
+enabled = true
+auto_failover = false
+# Needs RoamCut's own professional account and a token approved by Meta.
+[jobs.instagram.options.instagram]
+label = "Instagram"
+class = "social:InstagramSocial"
+secrets = { account_id = "INSTAGRAM_ACCOUNT_ID", access_token = "INSTAGRAM_ACCESS_TOKEN" }
+settings = { base_url = "https://graph.facebook.com/v27.0" }
 
 # Prices are US dollars per million tokens, and only feed the spend chart. Check
 # them against Google's price list when you change model.

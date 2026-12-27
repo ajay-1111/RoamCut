@@ -51,7 +51,7 @@ async function Results({ partner, days }: { partner: string; days: number }) {
   const cards = [
     { icon: 'film' as const, name: 'Clips from your venues', value: String(r.clips), note: 'On the map now' },
     { icon: 'pass' as const, name: 'Earned from passes', value: money(Number(r.income_minor)), note: 'After RoamCut\'s fee' },
-    { icon: 'deal' as const, name: 'Paid to creators', value: money(Number(r.deals_minor)), note: `Last ${days} days` },
+    { icon: 'deal' as const, name: 'Paid to creators', value: money(Number(r.deals_minor)), note: Number(r.deals_minor) && Number(r.used) ? `${money(Math.round(Number(r.deals_minor) / Number(r.used)))} for each pass used` : `Last ${days} days` },
   ];
   return (
     <>
@@ -101,6 +101,8 @@ async function Offers({ partner }: { partner: string }) {
   );
 }
 
+const NETWORKS: Record<string, string> = { instagram: 'Instagram', tiktok: 'TikTok', youtube: 'YouTube' };
+
 /** Creators who applied, and what to do next with each. */
 async function Creators({ partner }: { partner: string }) {
   const supabase = await createClient();
@@ -114,7 +116,7 @@ async function Creators({ partner }: { partner: string }) {
           <li key={a.id} className="flex animate-rise flex-col gap-3 card rounded-lg p-5 sm:p-6">
             <div className="flex flex-wrap items-start justify-between gap-2"><div><h2 className="text-xl">{a.creator}</h2><p className="text-muted-foreground">{`${a.deal}, ${money(a.budget_minor, a.currency)}`}</p></div><Tag strong={a.status === 'APPLIED' || a.status === 'DELIVERED'}>{a.status === 'DELIVERED' ? 'Ready to review' : say(a.status)}</Tag></div>
             <p>{a.pitch}</p>
-            {followers.length > 0 && <p className="text-muted-foreground">{`${followers.map(([n, c]) => `${say(n)} ${Number(c).toLocaleString('en-GB')}`).join(', ')}. The creator's own figures.`}</p>}
+            {followers.length > 0 && <p className="text-muted-foreground">{`${followers.map(([n, c]) => `${NETWORKS[n] ?? say(n)} ${Number(c).toLocaleString('en-GB')}${a.checked.includes(n) ? ' (checked)' : ''}`).join(', ')}.${followers.some(([n]) => !a.checked.includes(n)) ? ' Counts not marked are the creator\'s own.' : ''}`}</p>}
             <div className="mt-auto flex flex-wrap gap-2">
               {a.handle && <Button asChild size="sm" variant="outline"><Link href={`/c/${a.handle}`} target="_blank">Media kit</Link></Button>}
               {a.delivery_url && <Button asChild size="sm" variant="outline"><a href={a.delivery_url} target="_blank" rel="noreferrer noopener">Watch the film</a></Button>}

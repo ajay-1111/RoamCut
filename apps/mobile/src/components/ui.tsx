@@ -170,7 +170,7 @@ export function Tag({ text }: { text: string }) {
 export function Choices<T extends string>({ options, value, onChange }: { options: readonly { value: T; label: string }[]; value: T; onChange: (value: T) => void }) {
   return (
     <View accessibilityRole="radiogroup" style={styles.choices}>
-      {options.map((o) => <Pill key={o.value} style={styles.choice} kind={o.value === value ? 'chosen' : 'quiet'} label={o.label} onPress={() => onChange(o.value)} />)}
+      {options.map((o) => <Pill key={o.value} small={options.length > 3} style={styles.choice} kind={o.value === value ? 'chosen' : 'quiet'} label={o.label} onPress={() => onChange(o.value)} />)}
     </View>
   );
 }

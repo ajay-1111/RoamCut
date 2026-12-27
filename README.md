@@ -24,12 +24,13 @@ For travellers, and for small, medium and big content creators: find the spot, f
 
 | Area | What you can do |
 | --- | --- |
-| **Film** | Spot a landmark and get a short script from credited facts, a framing tip and the light right now. Trim, caption and cut on the beat |
+| **Film** | Spot a landmark and get a short script from credited facts, a framing tip and the light right now. Trim, caption, add one of RoamCut's own beats and cut in time |
 | **Live map** | See clips that vanish after 12 hours and passes from places nearby. Posts start anonymous and 30 minutes late |
-| **Creators** | Keep scripts and clips in a studio, share a media kit with checked YouTube numbers, apply for paid deals, and check a contract for costly clauses |
+| **Creators** | Keep scripts and clips in a studio, share a media kit with checked YouTube and Instagram numbers, apply for paid deals, and check a contract for costly clauses |
 | **Bills** | Scan a receipt, convert the currency, split it, and send each friend a payment link |
 | **Packing** | Photograph clothes and get outfits matched to the forecast |
 | **Family** | Link a child, choose what they can use, and see what they see |
+| **Safety** | Two-step sign-in, live alerts, and pop-ups for messages that must be confirmed |
 
 **On the web**
 
@@ -41,7 +42,7 @@ For travellers, and for small, medium and big content creators: find the spot, f
 | **Partners** | Passes and creator briefs, door scanning, results from map to door, and creator payments |
 | **Everyone** | Plans, two-step sign-in, payment links and media kits |
 
-The database has 36 tables, each with its own access rules, plus an audit log nobody can edit.
+The database has 37 tables, each with its own access rules, plus an audit log nobody can edit.
 
 ![The console overview](docs/screenshots/console.png)
 
@@ -221,8 +222,8 @@ merges only when all checks pass. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 **Providers**
 
-- Get a YouTube Data API key for checked subscriber counts. Instagram and TikTok need their own
-  approval first, so creators type those numbers in and the page says so.
+- Get a YouTube Data API key, and Meta's approval for Instagram's Business Discovery, for checked
+  follower counts. TikTok numbers are typed in, and the page says so.
 - Move Open-Meteo to its commercial address; the free one is for non-commercial use.
 - Replace the sender address `hello@example.com`, and add an Expo project ID for push messages.
 - Confirm that Google's terms allow each use of Places data. RoamCut stores only place IDs and
@@ -232,7 +233,8 @@ merges only when all checks pass. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 - Try it on real phones, a live Supabase project and Stripe test mode. So far it has been tested in
   a browser with simulated providers.
-- Turn on `security.require_mfa_for_staff` once staff can enrol.
+- Turn on `security.require_mfa_for_staff` once staff can enrol. Anyone who switches on two-step
+  sign-in already needs their code everywhere, because the database checks it.
 
 ---
 

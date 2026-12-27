@@ -4,12 +4,13 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { Clip } from '@/components/clip';
 import { TrimBar } from '@/components/trim-bar';
-import { Body, Field, Notice, Pill, Rise, Screen, Switch } from '@/components/ui';
+import { Body, Choices, Field, Notice, Pill, Rise, Screen, Switch, Title } from '@/components/ui';
 import { api } from '@/lib/api';
 import { shareClip, upload } from '@/lib/media';
 import { useSession } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
 
+const MUSIC = [{ value: 'none', label: 'None' }, { value: 'calm', label: 'Calm' }, { value: 'bright', label: 'Bright' }, { value: 'punchy', label: 'Punchy' }] as const;
 type Made = { key: string; url: string; seconds: number };
 
 /** Trims a clip, adds a caption, then shares it, posts it or keeps it. */
@@ -20,11 +21,14 @@ export default function Edit() {
   const [cut, setCut] = useState({ start: 0, end: 0 });
   const [caption, setCaption] = useState('');
   const [sound, setSound] = useState(true);
+  const [music, setMusic] = useState<(typeof MUSIC)[number]['value']>('none');
   const [onBeat, setOnBeat] = useState(false);
   const [source, setSource] = useState('');
   const [made, setMade] = useState<Made | null>(null);
   const [state, setState] = useState<{ busy?: string; text?: string; error?: boolean }>({});
   const [canSave, setCanSave] = useState(true);
+
+  const tempo = Number(bpm);
 
   /** Learns the clip's length once it loads. A guardian may have switched saving off. */
   function loaded(seconds: number) {
@@ -47,7 +51,7 @@ export default function Edit() {
       setSource(key);
       setState({ busy: 'Editing…' });
     }
-    const answer = await api<Made>('POST', '/v1/clips/edit', { key, ...cut, caption: caption.trim() || null, muted: !sound, bpm: onBeat && bpm ? Number(bpm) : null });
+    const answer = await api<Made>('POST', '/v1/clips/edit', { key, ...cut, caption: caption.trim() || null, muted: !sound, bpm: onBeat && bpm ? Number(bpm) : null, beat: music === 'none' ? null : music, beat_bpm: tempo >= 60 && tempo <= 180 ? tempo : null });
     if (!answer.ok) return setState({ text: answer.message, error: true });
     setMade(answer.data);
     setState({});
@@ -82,6 +86,9 @@ export default function Edit() {
           {length > 0 && <Rise order={1}><TrimBar length={length} start={cut.start} end={cut.end} onChange={(start, end) => setCut({ start, end: Math.min(end, start + 60) })} /></Rise>}
           <Rise order={2} style={{ gap: 6 }}>
             <Field label="Caption" placeholder="Best free view in London" maxLength={120} value={caption} onChangeText={setCaption} />
+            <Title small>Music</Title>
+            <Choices options={MUSIC} value={music} onChange={setMusic} />
+            <Body>{music === 'none' ? 'Add one of our own beats.' : `Made by RoamCut, so you can post it anywhere.${sound ? ' It plays quietly under your voice.' : ''}`}</Body>
             <Switch name="Keep the sound" on={sound} onChange={setSound} />
             {!!bpm && <Switch name="End on the beat" about={`Cuts to whole bars at ${bpm} beats a minute`} on={onBeat} onChange={setOnBeat} />}
           </Rise>

@@ -6,11 +6,13 @@ from typing import Any
 
 from roamcut_api.providers.ports import Channel, EmailPort, PushPort, SocialPort
 from roamcut_api.shared.errors import ProviderError
-from roamcut_api.web.routes.kit import save_channel
+from roamcut_api.web.routes.kit import NETWORKS, Network, save_channel
 from roamcut_api.web.services import Services, log
 
 EVERY_SECONDS = 15
 BATCH = 50
+# Few at a time, because Instagram limits how often it may be asked.
+CHANNELS = 10
 
 
 async def run_forever(services: Services) -> None:
@@ -33,7 +35,8 @@ async def run_once(services: Services) -> None:
     await services.supabase.rpc(None, "purge_expired_checkins")
     await _delete_unused_files(services)
     await services.supabase.rpc(None, "raise_alerts")
-    await _refresh_channels(services)
+    for network in NETWORKS:
+        await _refresh_channels(services, network)
 
 
 async def _deliver(services: Services, message: dict[str, Any]) -> None:
@@ -72,24 +75,24 @@ async def _push(services: Services, message: dict[str, Any]) -> None:
         await services.supabase.remove(None, "push_tokens", token=f"eq.{token}")
 
 
-async def _refresh_channels(services: Services) -> None:
+async def _refresh_channels(services: Services, network: Network) -> None:
     """Read linked channels again once a day. A channel that has closed is unlinked."""
-    if not services.registry.is_ready("social"):
+    if not services.registry.is_ready(network):
         return
-    due = await services.supabase.rpc(None, "claim_channels", {"batch": BATCH})
+    due = await services.supabase.rpc(None, "claim_channels", {"kind": network, "batch": CHANNELS})
     if not due:
         return
 
     async def read(source: SocialPort) -> list[Channel]:
-        return await source.read([row["youtube_id"] for row in due])
+        return await source.read([(row["channel_id"], row["handle"]) for row in due])
 
     try:
-        found = {channel.id: channel for channel in await services.registry.run("social", read)}
+        found = {channel.id: channel for channel in await services.registry.run(network, read)}
     except ProviderError as error:
-        log.warning("Follower counts will be checked again tomorrow: %s", error)
+        log.warning("%s counts will be checked again tomorrow: %s", network, error)
         return
     for row in due:
-        await save_channel(services, row["id"], found.get(row["youtube_id"]))
+        await save_channel(services, row["user_id"], network, found.get(row["channel_id"]))
 
 
 async def _delete_unused_files(services: Services) -> None:

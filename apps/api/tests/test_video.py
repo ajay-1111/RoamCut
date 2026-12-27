@@ -9,6 +9,7 @@ from pathlib import Path
 import httpx
 import pytest
 
+from roamcut_api.core.beats import make_beat
 from roamcut_api.core.video import plan_cut
 from roamcut_api.providers.ports import Cut
 from roamcut_api.providers.registry import Registry
@@ -65,6 +66,23 @@ async def test_trim_caption_and_hidden_details(editor, clip: bytes, tmp_path: Pa
     assert {s["codec_type"] for s in report["streams"]} == {"video", "audio"}
     assert b"51.5000" not in result
     assert await editor.seconds(result) == pytest.approx(1.5, abs=0.15)
+
+
+@pytest.mark.parametrize("muted", [True, False])
+async def test_a_beat_lasts_the_whole_clip(
+    editor, clip: bytes, tmp_path: Path, muted: bool
+) -> None:
+    beat = make_beat("punchy", 120)
+    result = await editor.edit(clip, Cut(0, 2.5, muted=muted, beat=beat))
+    report = probe(result, tmp_path)
+    assert float(report["format"]["duration"]) == pytest.approx(2.5, abs=0.15)
+    assert {s["codec_type"] for s in report["streams"]} == {"video", "audio"}
+
+
+async def test_a_beat_works_on_a_silent_clip(editor, clip: bytes, tmp_path: Path) -> None:
+    silent = await editor.edit(clip, Cut(0, 2, muted=True))
+    report = probe(await editor.edit(silent, Cut(0, 2, beat=make_beat("calm"))), tmp_path)
+    assert {s["codec_type"] for s in report["streams"]} == {"video", "audio"}
 
 
 async def test_mute(editor, clip: bytes, tmp_path: Path) -> None:

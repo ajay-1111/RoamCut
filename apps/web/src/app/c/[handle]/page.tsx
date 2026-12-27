@@ -35,7 +35,7 @@ export default async function KitPage({ params }: Props) {
           <div key={name} className="card rounded-3xl p-4"><dt className="text-[15px]">{name}</dt><dd className="text-3xl font-medium tracking-tight">{Number(value).toLocaleString('en-GB')}</dd></div>
         ))}
       </dl>
-      {followers.length > 0 && <p className="text-muted-foreground">{`${creator.checked.length ? 'RoamCut checks the YouTube count every day. Other follower' : 'Follower'} numbers are the creator's own. Clips and deals are counted by RoamCut.`}</p>}
+      {followers.length > 0 && <p className="text-muted-foreground">{`${creator.checked.length ? 'RoamCut checks the marked counts every day. Any others' : 'Follower numbers'} are the creator's own. Clips and deals are counted by RoamCut.`}</p>}
     </PublicPage>
   );
 }

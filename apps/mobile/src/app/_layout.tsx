@@ -5,6 +5,7 @@ import {
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
+import { Alerts } from '@/components/alerts';
 import { Body, Pill, Screen } from '@/components/ui';
 import { signOut } from '@/lib/push';
 import { SessionProvider, useSession } from '@/lib/session';
@@ -13,7 +14,7 @@ import { supabase } from '@/lib/supabase';
 
 /** Shows only the screens that this person's sign-in and age allow. */
 function Routes() {
-  const { gate, loading, reload, age } = useSession();
+  const { gate, loading, reload, age, session } = useSession();
   useEffect(() => { if (gate === 'ready') void supabase.rpc('mark_active').then(); }, [gate]);
   if (loading) return null;
   if (gate === 'error') {
@@ -27,6 +28,7 @@ function Routes() {
   }
   const ready = gate === 'ready';
   return (
+    <>
     <Stack screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
       <Stack.Protected guard={ready}>
         <Stack.Screen name="(tabs)" />
@@ -38,7 +40,10 @@ function Routes() {
       <Stack.Protected guard={gate === 'needs-age'}><Stack.Screen name="age" /></Stack.Protected>
       <Stack.Protected guard={gate === 'needs-guardian'}><Stack.Screen name="guardian" /></Stack.Protected>
       <Stack.Protected guard={gate === 'signed-out'}><Stack.Screen name="sign-in" /></Stack.Protected>
+      <Stack.Protected guard={gate === 'needs-code'}><Stack.Screen name="code" /></Stack.Protected>
     </Stack>
+    {ready && session && <Alerts userId={session.user.id} />}
+    </>
   );
 }
 

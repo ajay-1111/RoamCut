@@ -10,7 +10,7 @@ type SessionState = {
   profile: Profile | null;
   loading: boolean;
   /** Which gate the person is at: a failed load is "error", never "ready". */
-  gate: 'signed-out' | 'error' | 'needs-age' | 'needs-guardian' | 'ready';
+  gate: 'signed-out' | 'needs-code' | 'error' | 'needs-age' | 'needs-guardian' | 'ready';
   reload: () => Promise<void>;
   /** Whole years, or 0 before a birth date is set. */
   age: number;
@@ -24,8 +24,9 @@ function ageFrom(born: string): number {
 }
 
 /** Picks the screen group from what we know about the person. */
-function gateFor(session: Session | null, profile: Profile | null): SessionState['gate'] {
+function gateFor(session: Session | null, profile: Profile | null, needsCode: boolean): SessionState['gate'] {
   if (!session) return 'signed-out';
+  if (needsCode) return 'needs-code';
   if (!profile) return 'error';
   if (!profile.birth_date) return 'needs-age';
   return ageFrom(profile.birth_date) < 16 && !profile.guardian_id ? 'needs-guardian' : 'ready';
@@ -37,13 +38,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
+  const [needsCode, setNeedsCode] = useState(false);
   const userId = session?.user.id;
 
   // Supabase must not be called inside this callback, so the profile loads below.
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((_event, next) => {
       setSession(next);
-      if (!next) setProfile(null);
+      if (!next) { setProfile(null); setNeedsCode(false); }
       setLoading(false);
     });
     return () => data.subscription.unsubscribe();
@@ -52,15 +54,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   /** Reads the profile again, for example after the age or guardian changes. */
   const reload = useCallback(async () => {
     if (!userId) return;
-    const { data } = await supabase.from('profiles').select('*').eq('id', userId).maybeSingle();
+    const { data, error } = await supabase.from('profiles').select('*').eq('id', userId).maybeSingle();
+    // The database refuses everything until someone with two-step sign-in enters their code.
+    setNeedsCode(error?.code === '42501');
     setProfile(data);
     setLoadedFor(userId);
   }, [userId]);
   useEffect(() => { void reload(); }, [reload]);
 
   const value = useMemo(
-    () => ({ session, profile, loading: loading || (!!userId && loadedFor !== userId), gate: gateFor(session, profile), reload, age: profile?.birth_date ? ageFrom(profile.birth_date) : 0 }),
-    [session, profile, loading, loadedFor, userId, reload],
+    () => ({ session, profile, loading: loading || (!!userId && loadedFor !== userId), gate: gateFor(session, profile, needsCode), reload, age: profile?.birth_date ? ageFrom(profile.birth_date) : 0 }),
+    [session, profile, needsCode, loading, loadedFor, userId, reload],
   );
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
