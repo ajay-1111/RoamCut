@@ -1,0 +1,89 @@
+/* RoamCut. Author: Ajay Reddy Gopu */
+@import 'tailwindcss';
+@import '@fontsource-variable/instrument-sans';
+
+/* Mocha, vanilla and white only. Keep in step with packages/shared/src/palette.ts. */
+:root {
+  color-scheme: light;
+  --radius: 1.5rem;
+  --background: #ffffff;
+  --foreground: #2e1f18;
+  --card: #ffffff;
+  --muted-foreground: #57483f;
+  --border: #e6dccf;
+  --input: #8a7a6d;
+  --primary: #6b4a36;
+  --primary-foreground: #ffffff;
+  --accent: #f7f1e9;
+  --glow: #e6cfae;
+}
+
+@theme inline {
+  --font-sans: 'Instrument Sans Variable', system-ui, sans-serif;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-accent: var(--accent);
+  --color-glow: var(--glow);
+  --color-ring: var(--foreground);
+  --radius-lg: var(--radius);
+  --animate-rise: rise 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+  }
+  h1,
+  h2 {
+    @apply font-medium tracking-tight text-balance;
+  }
+}
+
+@layer components {
+  /* The main button. White text stays on the dark part; vanilla is the glow at the end. */
+  .accent-fill {
+    background: linear-gradient(100deg, #3a271d 0%, #6b4a36 45%, #8a6446 86%, #e6cfae 100%) 0 0 / 135% 100%;
+    transition: background-position 0.5s ease, transform 0.18s ease;
+  }
+  .accent-fill:hover {
+    background-position: 100% 0;
+  }
+  .soft-fill {
+    background: linear-gradient(135deg, #fbf5ec 0%, #f0dfc8 100%);
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+@keyframes turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes drift {
+  to {
+    transform: translateX(12px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

@@ -1,0 +1,59 @@
+# RoamCut. Author: Ajay Reddy Gopu
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [Dev, Test, Production, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apps:
+    name: Apps and database
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # Placeholders: the build needs values, but never connects.
+      NEXT_PUBLIC_SUPABASE_URL: http://localhost:54321
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: build-only
+      EXPO_PUBLIC_SUPABASE_URL: http://localhost:54321
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: build-only
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Types match the migrations
+        run: npm run gen:types && git diff --exit-code packages/database/src/types.ts
+      - run: npm run typecheck
+      - run: npm test
+      - name: Build the console
+        run: npm run build -w @roamcut/web
+      - name: Build the phone app
+        run: npm run build -w @roamcut/mobile
+
+  api:
+    name: Python API
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.12"
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run mypy
+      - run: uv run pytest -q

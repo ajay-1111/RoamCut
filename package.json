@@ -1,0 +1,29 @@
+{
+  "name": "roamcut",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "npm@10.9.9",
+  "engines": {
+    "node": ">=22"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev:web": "npm run dev -w @roamcut/web",
+    "dev:mobile": "npm run start -w @roamcut/mobile",
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "gen:types": "npm run gen:types -w @roamcut/database"
+  },
+  "devDependencies": {
+    "turbo": "^2.11.17"
+  },
+  "overrides": {
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "postcss": "^8.5.23"
+  }
+}
