@@ -2,6 +2,7 @@
 'use server';
 
 import { redirect } from 'next/navigation';
+import { text, type Outcome } from '@/lib/outcome';
 import { createClient } from '@/lib/supabase/server';
 
 export type SignInState = { error: string | null; email: string };
@@ -30,4 +31,15 @@ export async function signOut() {
   const supabase = await createClient();
   await supabase.auth.signOut();
   redirect('/login');
+}
+
+/** Checks the authenticator code, which raises the session to its second level. */
+export async function verifyCode(_previous: Outcome | null, form: FormData): Promise<Outcome> {
+  const supabase = await createClient();
+  const { data } = await supabase.auth.mfa.listFactors();
+  const factorId = data?.totp.find((f) => f.status === 'verified')?.id;
+  if (!factorId) redirect('/');
+  const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId, code: text(form, 'code') });
+  if (error) return { ok: false, message: 'That code is not right. Wait for the next one.' };
+  redirect('/');
 }

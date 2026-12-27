@@ -111,7 +111,7 @@ test('only the intended functions and tables are open to clients', () =>
         'can_use_location', 'claim_pass', 'consume_ai_request', 'create_family_code', 'deliver_deal',
         'drop_push_token', 'executive_days', 'executive_now', 'export_my_data', 'find_people',
         'get_employee_pii', 'join_family', 'live_checkins', 'live_offers', 'mark_active',
-        'mark_notification_read', 'media_kit', 'open_deals', 'partner_applicants', 'partner_report',
+        'mark_notification_read', 'media_kit', 'my_team', 'open_deals', 'partner_applicants', 'partner_report',
         'record_offer_views', 'redeem_pass', 'report_checkin', 'save_push_token', 'set_birth_date', 'set_employee_pii',
         'start_payment', 'support_staff']);
     const open = await q(`select p.proname from pg_proc p where p.pronamespace = 'public'::regnamespace
@@ -823,4 +823,12 @@ test('housekeeping finds only files that nothing uses', () =>
     assert.deepEqual((await q('select * from public.unused_files() k order by 1')).map((r) => r.k), ['c2', 'k1', 'w1']);
     await as(U.alice);
     await denied('select public.unused_files()');
+  }));
+
+test('a manager sees names in their own team and nobody else', () =>
+  scenario(async ({ as, q }) => {
+    await as(U.boss);
+    assert.deepEqual((await q('select full_name from public.my_team()')).map((r) => r.full_name), ['Worker']);
+    await as(U.worker);
+    assert.equal((await q('select * from public.my_team()')).length, 0);
   }));

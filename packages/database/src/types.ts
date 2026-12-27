@@ -1372,6 +1372,7 @@ export type Database = {
       mark_active: { Args: never; Returns: undefined };
       mark_notification_read: { Args: { notification_id: string }; Returns: undefined };
       media_kit: { Args: { kit_handle: string }; Returns: { display_name: string; handle: string; bio: string; persona: Database['public']['Enums']['vibe_persona']; followers: Json; public_clips: number; deals_done: number }[] };
+      my_team: { Args: never; Returns: { id: string; full_name: string }[] };
       open_deals: { Args: never; Returns: { id: string; title: string; brief: string; terms: string; budget_minor: number; currency: string; business_name: string; ends_at: string; application_id: string; application_status: Database['public']['Enums']['application_status']; min_followers: number; max_followers: number; fits: boolean }[] };
       partner_applicants: { Args: { partner: string }; Returns: { id: string; campaign_id: string; deal: string; budget_minor: number; currency: string; creator: string; handle: string; bio: string; followers: Json; pitch: string; status: Database['public']['Enums']['application_status']; delivery_url: string; created_at: string }[] };
       partner_report: { Args: { partner: string; days?: number }; Returns: { seen: number; opened: number; taken: number; used: number; clips: number; income_minor: number; deals_minor: number }[] };

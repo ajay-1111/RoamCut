@@ -22,8 +22,8 @@ export default async function LoginPage() {
       </section>
       <section className="mx-auto flex w-full max-w-md animate-rise flex-col justify-center gap-6 p-6">
         <div>
-          <h2 className="text-3xl">Sign in to the console</h2>
-          <p className="mt-2 text-muted-foreground">For partners and staff.</p>
+          <h2 className="text-3xl">Sign in</h2>
+          <p className="mt-2 text-muted-foreground">For creators, businesses and staff.</p>
         </div>
         <LoginForm />
       </section>

@@ -1015,6 +1015,12 @@ begin
     order by u.email limit 20;
 end $$;
 
+-- Names of the people the caller manages, without their pay.
+create function public.my_team() returns table (id uuid, full_name text)
+language sql stable security definer set search_path = '' as $$
+  select e.id, e.full_name from public.employees e where private.manages(e.id) order by 2;
+$$;
+
 -- Staff who can be given an incident.
 create function public.support_staff() returns table (id uuid, display_name text)
 language sql stable security definer set search_path = '' as $$
@@ -1154,7 +1160,7 @@ begin
              'bill_share', 'start_bill_payment', 'claim_deliveries', 'finish_delivery', 'save_push_token',
              'drop_push_token', 'settle_payment', 'renew_subscription', 'end_subscription', 'refund_payment',
              'partner_report', 'executive_days', 'executive_now', 'mark_active', 'find_people',
-             'support_staff', 'raise_alerts', 'export_my_data', 'purge_expired_checkins', 'unused_files']) loop
+             'support_staff', 'my_team', 'raise_alerts', 'export_my_data', 'purge_expired_checkins', 'unused_files']) loop
     execute format('revoke all on function %s from public, anon, authenticated', f.signature);
     execute format('grant execute on function %s to service_role', f.signature);
     if f.name <> all (array['start_bill_payment', 'claim_deliveries', 'finish_delivery', 'settle_payment',
@@ -1170,7 +1176,7 @@ grant execute on function public.media_kit(text), public.bill_share(uuid) to ano
 -- -----------------------------------------------------------------------------
 -- Settings
 -- -----------------------------------------------------------------------------
-update public.system_configs set value = value || '{"trip_pass_days": 14}'
+update public.system_configs set value = value || '{"trip_pass_days": 14, "phone_checkout": false}'
  where key = 'pricing.b2c';
 update public.system_configs
    set value = '{"spot_camera": true, "vibe_map": true, "split_wallet": true, "wardrobe": true, "creator_deals": true}'
@@ -1188,19 +1194,19 @@ insert into public.system_configs (key, value, description, is_public) values
   ('payroll.rules', '{"timezone": "Europe/London", "overtime_multiplier": 1.5, "weekly_hours": 37.5, "paid_kinds": ["REGULAR", "PTO"], "uk": {"tax_year": "2026-27", "allowance_minor": 1257000, "bands": [[3770000, 20], [11257000, 40], [null, 45]], "ni_monthly": [104800, 418900], "ni_percent": [8, 2]}}',
      'How draft pay is worked out. Check the UK figures every April', false),
   ('notifications.templates', '{
-    "incident_update": {"title": "Update: {title}", "body": "{message}", "channels": ["in_app", "push", "email"]},
-    "incident_resolved": {"title": "Resolved: {title}", "body": "{message}", "channels": ["in_app", "push", "email"], "confirm": true},
-    "incident_late": {"title": "Out of time: {title}", "body": "This incident has passed its deadline.", "channels": ["in_app", "push"]},
-    "payslip_issued": {"title": "Your {period} payslip is ready", "body": "Open My work in the console to read it, then confirm here.", "channels": ["in_app", "push", "email"], "confirm": true},
-    "partner_verified": {"title": "{business} is approved", "body": "Sign in to the console to claim your venue and add an offer.", "channels": ["in_app", "email"]},
-    "partner_rejected": {"title": "We could not approve {business}", "body": "Reply through Report a problem and we will explain.", "channels": ["in_app", "email"]},
-    "deal_applied": {"title": "New application: {deal}", "body": "A creator applied. Answer them in the console.", "channels": ["in_app", "email"]},
-    "deal_accepted": {"title": "You got it: {deal}", "body": "The brand accepted you. Send your link when it is live.", "channels": ["in_app", "push", "email"], "confirm": true},
-    "deal_declined": {"title": "{deal} went to someone else", "body": "Thanks for applying. New deals arrive often.", "channels": ["in_app"]},
-    "deal_delivered": {"title": "Ready to review: {deal}", "body": "The creator sent their link. Check it, then pay them.", "channels": ["in_app", "email"]},
-    "payment_received": {"title": "{amount} is on its way", "body": "For {item}. It reaches your bank on your payout schedule.", "channels": ["in_app", "push"]},
-    "payment_made": {"title": "You paid {amount}", "body": "For {item}.", "channels": ["in_app"]}
-  }', 'Every message RoamCut sends. Add "off": true to stop one', false);
+    "incident_update": {"title": "Update: {title}", "body": "{message}", "off": false, "channels": ["in_app", "push", "email"]},
+    "incident_resolved": {"title": "Resolved: {title}", "body": "{message}", "off": false, "channels": ["in_app", "push", "email"], "confirm": true},
+    "incident_late": {"title": "Out of time: {title}", "body": "This incident has passed its deadline.", "off": false, "channels": ["in_app", "push"]},
+    "payslip_issued": {"title": "Your {period} payslip is ready", "body": "Open My work in the console to read it, then confirm here.", "off": false, "channels": ["in_app", "push", "email"], "confirm": true},
+    "partner_verified": {"title": "{business} is approved", "body": "Sign in to the console to claim your venue and add an offer.", "off": false, "channels": ["in_app", "email"]},
+    "partner_rejected": {"title": "We could not approve {business}", "body": "Reply through Report a problem and we will explain.", "off": false, "channels": ["in_app", "email"]},
+    "deal_applied": {"title": "New application: {deal}", "body": "A creator applied. Answer them in the console.", "off": false, "channels": ["in_app", "email"]},
+    "deal_accepted": {"title": "You got it: {deal}", "body": "The brand accepted you. Send your link when it is live.", "off": false, "channels": ["in_app", "push", "email"], "confirm": true},
+    "deal_declined": {"title": "{deal} went to someone else", "body": "Thanks for applying. New deals arrive often.", "off": false, "channels": ["in_app"]},
+    "deal_delivered": {"title": "Ready to review: {deal}", "body": "The creator sent their link. Check it, then pay them.", "off": false, "channels": ["in_app", "email"]},
+    "payment_received": {"title": "{amount} is on its way", "body": "For {item}. It reaches your bank on your payout schedule.", "off": false, "channels": ["in_app", "push"]},
+    "payment_made": {"title": "You paid {amount}", "body": "For {item}.", "off": false, "channels": ["in_app"]}
+  }', 'Every message RoamCut sends. Words in {brackets} are filled in', false);
 
 do $$
 begin
