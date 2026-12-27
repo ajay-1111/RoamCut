@@ -68,7 +68,7 @@ async function Overview({ days }: { days: number }) {
     { icon: 'chart', name: 'Left after AI costs', value: aiPence === null ? 'Not known' : money(income - aiPence), note: aiPence === null ? 'No exchange rate right now' : `AI cost ${money(aiPence)}${income > 0 ? `, ${((aiPence / income) * 100).toFixed(1)}% of income` : ''}` },
     { icon: 'people', name: 'Users', value: Number(now.users).toLocaleString('en-GB'), note: `${sum(of('new_users'))} new` },
     { icon: 'clock', name: 'Active this month', value: Number(now.monthly_users).toLocaleString('en-GB'), note: `${Number(rows.at(-1)!.active_users)} today` },
-    { icon: 'star', name: 'On a paid plan', value: Number(now.paying).toLocaleString('en-GB'), note: 'Pro and Trip Pass' },
+    { icon: 'star', name: 'On a paid plan', value: Number(now.paying).toLocaleString('en-GB'), note: 'Starter, Creator, Studio and Trip Pass' },
     { icon: 'store', name: 'Partner businesses', value: Number(now.partners).toLocaleString('en-GB'), note: 'Checked and approved' },
     { icon: 'help', name: 'Open incidents', value: String(now.open_incidents), note: Number(now.late_incidents) ? `${now.late_incidents} past their deadline` : 'None late' },
     { icon: 'split', name: 'Payroll, last month', value: money(Number(now.payroll_minor)), note: 'Issued payslips, before deductions' },

@@ -37,7 +37,7 @@ export async function chooseClip(): Promise<string | null> {
 }
 
 /** Sends one file straight to private storage and returns its key. */
-export async function upload(uri: string, kind: 'clip' | 'wardrobe'): Promise<Result<string>> {
+export async function upload(uri: string, kind: 'clip' | 'photo' | 'wardrobe'): Promise<Result<string>> {
   const place = await api<{ key: string; url: string }>('POST', '/v1/uploads', { kind });
   if (!place.ok) return place;
   try {

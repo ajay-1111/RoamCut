@@ -3,3 +3,4 @@ export { art, gradients, type ArtName, type Layer, type Motion } from './art.ts'
 export { palette, tones, type Tone } from './palette.ts';
 export { SharedTools } from './tools.ts';
 export { icons, iconTones, type IconName } from './icons.ts';
+export { pace, planNames, planPoints, sayLength, sceneLength, shareScript, type Extra, type FilmFormat, type Plan, type PlanMatrix, type Tier } from './films.ts';

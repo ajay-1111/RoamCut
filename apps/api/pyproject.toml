@@ -5,7 +5,7 @@ version = "0.2.0"
 description = "RoamCut backend: scripts, payments, payroll and swappable providers"
 authors = [{ name = "Ajay Reddy Gopu" }]
 requires-python = ">=3.12"
-dependencies = ["fastapi>=0.136,<1", "fpdf2>=2.8,<3", "httpx>=0.28,<1", "pydantic>=2.11,<3", "tzdata>=2025.2", "uvicorn>=0.35,<1"]
+dependencies = ["fastapi>=0.136,<1", "fonttools>=4.60,<5", "fpdf2>=2.8,<3", "httpx>=0.28,<1", "pydantic>=2.11,<3", "tzdata>=2025.2", "uvicorn>=0.35,<1"]
 
 [dependency-groups]
 dev = ["mypy>=1.17", "pytest>=8.4", "ruff>=0.12"]

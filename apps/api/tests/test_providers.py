@@ -1,4 +1,5 @@
 # RoamCut. Author: Ajay Reddy Gopu
+import base64
 import hashlib
 import hmac
 import json
@@ -243,10 +244,13 @@ async def test_stripe_sends_money_to_the_right_person() -> None:
     await registry(handler).run("payments", lambda p: p.create_page(deal))
     assert "destination%5D=acct_9" in forms[0]
     assert "application_fee_amount%5D=500" in forms[0]
-    plan = Charge(799, "GBP", "Pro", "p2", *links, monthly=True)
+    plan = Charge(300, "GBP", "Creator", "p2", *links, renews="year", renews_minor=4990)
     await registry(handler).run("payments", lambda p: p.create_page(plan))
-    assert "mode=subscription" in forms[1]
-    assert "interval%5D=month" in forms[1]
+    assert "amount_off=4690" in forms[1], "unused time comes off the first payment only"
+    assert "mode=subscription" in forms[2]
+    assert "interval%5D=year" in forms[2]
+    assert "unit_amount%5D=4990" in forms[2]
+    assert "coupon%5D=cs_1" in forms[2]
 
 
 async def test_paypal_checks_the_sender_then_collects_the_money() -> None:
@@ -272,7 +276,27 @@ async def test_paypal_checks_the_sender_then_collects_the_money() -> None:
     with pytest.raises(ProviderRejected):
         await paypal.read_event({}, json.dumps(done).encode())
     with pytest.raises(ProviderNotReady):
-        await paypal.create_page(Charge(1, "GBP", "x", "y", "a", "b", monthly=True))
+        await paypal.create_page(Charge(1, "GBP", "x", "y", "a", "b", renews="month"))
+
+
+async def test_google_voices() -> None:
+    sent: list[dict] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert "key" not in str(request.url), "the key must not reach any log"
+        assert request.headers["x-goog-api-key"]
+        sent.append(json.loads(request.content))
+        return httpx.Response(200, json={"audioContent": base64.b64encode(b"RIFF").decode()})
+
+    reg = registry(handler)
+    voices = reg.build("voice", "google").voices()
+    assert len({v.id for v in voices}) == len(voices) == 80
+    spoken = await reg.run("voice", lambda p: p.speak("te-IN-Chirp3-HD-Kore", "నమస్కారం"))
+    assert (spoken.audio, spoken.cost_micros) == (b"RIFF", 8 * 30)
+    assert sent[0]["voice"] == {"languageCode": "te-IN", "name": "te-IN-Chirp3-HD-Kore"}
+    with pytest.raises(ProviderRejected):
+        await reg.run("voice", lambda p: p.speak("en-GB-Studio-B", "Hi"))
+    assert len(sent) == 1, "an unknown voice is refused before anything is spent"
 
 
 async def test_push_reports_phones_that_have_gone() -> None:

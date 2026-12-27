@@ -8,19 +8,19 @@ import { requireProfile } from '@/lib/auth';
 import { outcome, text, type Outcome } from '@/lib/outcome';
 import { createClient } from '@/lib/supabase/server';
 
-/** Opens the payment page for a plan. */
+/** Opens the payment page for a plan or an extra. */
 export async function buyPlan(_previous: Outcome | null, form: FormData): Promise<Outcome> {
   await requireProfile();
-  const result = await callApi<{ url: string }>('/v1/payments', { method: 'POST', body: JSON.stringify({ purpose: text(form, 'purpose') }) });
+  const result = await callApi<{ url: string }>('/v1/payments', { method: 'POST', body: JSON.stringify({ purpose: text(form, 'purpose'), item: text(form, 'item') || null }) });
   if (!result.ok) return result;
   redirect(result.data.url);
 }
 
-/** Stops Pro from renewing. */
+/** Stops a plan from renewing. */
 export async function stopPlan(): Promise<Outcome> {
   await requireProfile();
   const result = await callApi('/v1/subscription/cancel', { method: 'POST' });
-  return result.ok ? { ok: true, message: 'Pro will not renew. You keep it until the date above.' } : result;
+  return result.ok ? { ok: true, message: 'Your plan will not renew. You keep it until the time you paid for ends.' } : result;
 }
 
 /** Applies to join as a business. An administrator approves it. */

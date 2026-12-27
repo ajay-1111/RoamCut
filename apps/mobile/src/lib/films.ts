@@ -1,0 +1,86 @@
+// RoamCut. Author: Ajay Reddy Gopu
+import type { Database, Tables } from '@roamcut/database';
+import { sceneLength, type FilmFormat } from '@roamcut/shared';
+import * as ImagePicker from 'expo-image-picker';
+import { Platform } from 'react-native';
+import { api, type Result } from './api';
+import { toJpeg, upload } from './media';
+
+export type Voice = { id: string; name: string; about: string; language: string };
+/** Someone in the film, and the voice that plays them. */
+export type Speaker = { name: string; voice: string };
+/** `length` is the whole clip, or 0 until it has loaded. `key` is set once it is uploaded. */
+export type Scene = { id: string; kind: 'clip' | 'photo'; uri: string; key?: string; length: number; start: number; seconds: number; lines: { who: number; text: string }[] };
+export type Music = 'none' | 'calm' | 'bright' | 'punchy';
+export type Draft = { title: string; format: FilmFormat; scenes: Scene[]; cast: Speaker[]; music: Music; captions: boolean; sound: boolean };
+export type Allowance = Database['public']['Functions']['film_allowance']['Returns'][number];
+
+const PHOTO_SECONDS = 4;
+const LONGEST_SCENE = 420;
+let made = 0;
+/** A name for a scene while it is on the screen. */
+const newId = () => `scene-${Date.now()}-${(made += 1)}`;
+
+/** Lets someone choose clips and photos together, in the order they tap them. */
+export async function chooseScenes(room: number): Promise<Scene[]> {
+  const picked = await ImagePicker.launchImageLibraryAsync({
+    mediaTypes: ['images', 'videos'], allowsMultipleSelection: true, orderedSelection: true, selectionLimit: room,
+    videoExportPreset: ImagePicker.VideoExportPreset.H264_1920x1080,
+  });
+  if (picked.canceled) return [];
+  return Promise.all(picked.assets.slice(0, room).map(async (asset): Promise<Scene> => {
+    if (asset.type !== 'video') return { id: newId(), kind: 'photo', uri: (await toJpeg(asset.uri, 2160)).uri, length: 0, start: 0, seconds: PHOTO_SECONDS, lines: [] };
+    // Browsers give seconds, phones give milliseconds, and some clips say nothing.
+    const length = (asset.duration ?? 0) / (Platform.OS === 'web' ? 1 : 1000);
+    const known = Number.isFinite(length) ? length : 0;
+    return { id: newId(), kind: 'clip', uri: asset.uri, length: known, start: 0, seconds: Math.min(known || 5, LONGEST_SCENE), lines: [] };
+  }));
+}
+
+/** How long the film will be, close enough to compare with a plan. */
+export const filmLength = (scenes: Scene[]) => scenes.reduce((sum, s) => sum + sceneLength(s.seconds, s.lines), 0);
+
+/** Uploads what is new, then asks for the preview or the film. Returns the film's ID. */
+export async function sendFilm(draft: Draft, make: 'preview' | 'film', filmId: string | null, onStep: (words: string) => void, onKey: (scene: string, key: string) => void): Promise<Result<{ id: string; seconds: number }>> {
+  const keys = new Map(draft.scenes.map((s) => [s.id, s.key]));
+  const waiting = draft.scenes.filter((s) => !s.key);
+  for (const [i, scene] of waiting.entries()) {
+    onStep(`Uploading ${i + 1} of ${waiting.length}`);
+    const sent = await upload(scene.uri, scene.kind);
+    if (!sent.ok) return sent;
+    keys.set(scene.id, sent.data);
+    onKey(scene.id, sent.data);
+  }
+  onStep('Sending');
+  return api('POST', '/v1/films', {
+    film_id: filmId, title: draft.title.trim() || 'My film', format: draft.format, make,
+    design: {
+      music: draft.music === 'none' ? null : draft.music, captions: draft.captions, keep_sound: draft.sound,
+      scenes: draft.scenes.map((s) => ({
+        key: keys.get(s.id), kind: s.kind, start: s.kind === 'clip' ? round(s.start) : 0, seconds: round(s.seconds),
+        lines: s.lines.filter((l) => l.text.trim()).map((l) => ({ voice: draft.cast[l.who]?.voice ?? '', text: l.text.trim() })),
+      })),
+    },
+  });
+}
+const round = (n: number) => Math.round(n * 1000) / 1000;
+
+type Saved = { music: Exclude<Music, 'none'> | null; captions: boolean; keep_sound: boolean; scenes: { key: string; kind: 'clip' | 'photo'; start: number; seconds: number; lines: { voice: string; text: string }[] }[] };
+/** Turns a saved film back into something that can be edited. */
+export async function openFilm(film: Tables<'films'>, voices: Voice[]): Promise<Draft> {
+  const saved = film.design as unknown as Saved;
+  const cast: Speaker[] = [];
+  const who = (voice: string) => {
+    const at = cast.findIndex((s) => s.voice === voice);
+    return at >= 0 ? at : cast.push({ name: voices.find((v) => v.id === voice)?.name ?? 'Voice', voice }) - 1;
+  };
+  const links = await Promise.all(saved.scenes.map((s) => api<{ url: string }>('GET', `/v1/files?key=${encodeURIComponent(s.key)}`)));
+  return {
+    title: film.title, format: film.format, music: saved.music ?? 'none', captions: saved.captions, sound: saved.keep_sound,
+    scenes: saved.scenes.map((s, i) => {
+      const link = links[i]!;
+      return { id: newId(), kind: s.kind, key: s.key, uri: link.ok ? link.data.url : '', length: 0, start: s.start, seconds: s.seconds, lines: s.lines.map((l) => ({ who: who(l.voice), text: l.text })) };
+    }),
+    cast,
+  };
+}

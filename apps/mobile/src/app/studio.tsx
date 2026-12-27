@@ -14,12 +14,14 @@ import { useSession } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
 
 type Item = Tables<'content_items'>;
+const FILM = { QUEUED: 'waiting', WORKING: 'being made', READY: 'ready', FAILED: 'did not work' };
 type Saved = { lines?: { say: string }[] };
 
 /** A creator's desk: tools, earnings and everything they have made. */
 export default function Studio() {
   const { profile, age } = useSession();
   const [items, setItems] = useState<Item[] | null>(null);
+  const [films, setFilms] = useState<Tables<'films'>[]>([]);
   const [open, setOpen] = useState<{ id: string; url?: string } | null>(null);
   const [earned, setEarned] = useState<Record<string, number>>({});
   const [payouts, setPayouts] = useState<{ started: boolean; ready: boolean } | null>(null);
@@ -28,12 +30,14 @@ export default function Studio() {
   /** Reads saved work, earnings and whether payouts are set up. */
   const load = useCallback(async () => {
     if (!profile) return;
-    const [work, paid] = await Promise.all([
+    const [work, paid, made] = await Promise.all([
       supabase.from('content_items').select('*').eq('author_id', profile.id).order('created_at', { ascending: false }).limit(60),
       supabase.from('payments').select('amount_minor, fee_minor, currency').eq('payee_id', profile.id).eq('status', 'PAID').eq('purpose', 'DEAL'),
+      supabase.from('films').select('*').order('created_at', { ascending: false }).limit(30),
     ]);
     if (work.error) setProblem('We could not load your work. Try again.');
     setItems(work.data ?? []);
+    setFilms(made.data ?? []);
     const totals: Record<string, number> = {};
     for (const p of paid.data ?? []) totals[p.currency] = (totals[p.currency] ?? 0) + p.amount_minor - p.fee_minor;
     setEarned(totals);
@@ -90,13 +94,20 @@ export default function Studio() {
         </Rise>
       )}
       <Rise order={1}>
+        <Row icon="play" name="Make a reel or vlog" about="Join clips and photos, and add voices" onPress={() => router.push('/film')} />
         <Row icon="pen" name="Write a script" about="Any topic, with checked facts" onPress={() => router.push('/script')} />
         <Row icon="camera" name="Film or edit a clip" onPress={() => router.push('/camera')} />
         {age >= 18 && <Row icon="deal" name="Brand deals" about="Small, medium and big creators" onPress={() => router.push('/deals')} />}
         {age >= 18 && <Row icon="star" name="Media kit" about="One link that shows brands who you are" onPress={() => router.push('/kit')} />}
         {age >= 18 && <Row icon="shield" name="Check a contract" about="Spot clauses worth a question" onPress={() => router.push('/contract')} />}
       </Rise>
-      <Rise order={2} style={{ gap: 4 }}>
+      {films.length > 0 && (
+        <Rise order={2} style={{ gap: 4 }}>
+          <Title small>Your films</Title>
+          {films.map((f) => <Row key={f.id} icon="play" name={f.title} about={`${f.format === 'REEL' ? 'Reel' : 'Vlog'}, ${FILM[f.status]}${f.preview && f.status === 'READY' ? ' to preview' : ''}`} onPress={() => router.push({ pathname: '/film', params: { id: f.id } })} />)}
+        </Rise>
+      )}
+      <Rise order={3} style={{ gap: 4 }}>
         <Title small>Your work</Title>
         {items?.length === 0 && <Art name="clapper" height={170} />}
         {items?.length === 0 && <Body>Scripts and clips you save appear here. Only you can see them.</Body>}

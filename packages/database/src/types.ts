@@ -481,6 +481,25 @@ export type Database = {
           { foreignKeyName: 'employees_profile_id_fkey'; columns: ["profile_id"]; isOneToOne: false; referencedRelation: 'profiles'; referencedColumns: ["id"] },
         ];
       };
+      ended_subscriptions: {
+        Row: {
+          subscription_id: string;
+          provider: string;
+          created_at: string;
+        };
+        Insert: {
+          subscription_id: string;
+          provider: string;
+          created_at?: string;
+        };
+        Update: {
+          subscription_id?: string;
+          provider?: string;
+          created_at?: string;
+        };
+        Relationships: [
+        ];
+      };
       family_codes: {
         Row: {
           code_hash: string;
@@ -551,6 +570,147 @@ export type Database = {
         };
         Relationships: [
           { foreignKeyName: 'files_owner_id_fkey'; columns: ["owner_id"]; isOneToOne: false; referencedRelation: 'profiles'; referencedColumns: ["id"] },
+        ];
+      };
+      film_extras: {
+        Row: {
+          id: string;
+          owner_id: string;
+          payment_id: string | null;
+          format: Database['public']['Enums']['film_format'];
+          seconds: number;
+          total: number;
+          used: number;
+          expires_at: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          owner_id: string;
+          payment_id?: string | null;
+          format: Database['public']['Enums']['film_format'];
+          seconds: number;
+          total: number;
+          used?: number;
+          expires_at: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          owner_id?: string;
+          payment_id?: string | null;
+          format?: Database['public']['Enums']['film_format'];
+          seconds?: number;
+          total?: number;
+          used?: number;
+          expires_at?: string;
+          created_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: 'film_extras_owner_id_fkey'; columns: ["owner_id"]; isOneToOne: false; referencedRelation: 'profiles'; referencedColumns: ["id"] },
+          { foreignKeyName: 'film_extras_payment_id_fkey'; columns: ["payment_id"]; isOneToOne: false; referencedRelation: 'payments'; referencedColumns: ["id"] },
+        ];
+      };
+      film_uses: {
+        Row: {
+          id: number;
+          owner_id: string;
+          film_id: string | null;
+          format: Database['public']['Enums']['film_format'];
+          paid_by: Database['public']['Enums']['film_paid_by'];
+          extra_id: string | null;
+          returned: boolean;
+          created_at: string;
+        };
+        Insert: {
+          id?: never;
+          owner_id: string;
+          film_id?: string | null;
+          format: Database['public']['Enums']['film_format'];
+          paid_by: Database['public']['Enums']['film_paid_by'];
+          extra_id?: string | null;
+          returned?: boolean;
+          created_at?: string;
+        };
+        Update: {
+          id?: never;
+          owner_id?: string;
+          film_id?: string | null;
+          format?: Database['public']['Enums']['film_format'];
+          paid_by?: Database['public']['Enums']['film_paid_by'];
+          extra_id?: string | null;
+          returned?: boolean;
+          created_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: 'film_uses_extra_id_fkey'; columns: ["extra_id"]; isOneToOne: false; referencedRelation: 'film_extras'; referencedColumns: ["id"] },
+          { foreignKeyName: 'film_uses_film_id_fkey'; columns: ["film_id"]; isOneToOne: false; referencedRelation: 'films'; referencedColumns: ["id"] },
+          { foreignKeyName: 'film_uses_owner_id_fkey'; columns: ["owner_id"]; isOneToOne: false; referencedRelation: 'profiles'; referencedColumns: ["id"] },
+        ];
+      };
+      films: {
+        Row: {
+          id: string;
+          owner_id: string;
+          title: string;
+          format: Database['public']['Enums']['film_format'];
+          design: Json;
+          status: Database['public']['Enums']['film_status'];
+          preview: boolean;
+          preview_key: string | null;
+          film_key: string | null;
+          seconds: number | null;
+          height: number;
+          paid_seconds: number;
+          retakes: number;
+          problem: string | null;
+          attempts: number;
+          started_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          owner_id: string;
+          title: string;
+          format: Database['public']['Enums']['film_format'];
+          design: Json;
+          status?: Database['public']['Enums']['film_status'];
+          preview: boolean;
+          preview_key?: string | null;
+          film_key?: string | null;
+          seconds?: number | null;
+          height?: number;
+          paid_seconds?: number;
+          retakes?: number;
+          problem?: string | null;
+          attempts?: number;
+          started_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          owner_id?: string;
+          title?: string;
+          format?: Database['public']['Enums']['film_format'];
+          design?: Json;
+          status?: Database['public']['Enums']['film_status'];
+          preview?: boolean;
+          preview_key?: string | null;
+          film_key?: string | null;
+          seconds?: number | null;
+          height?: number;
+          paid_seconds?: number;
+          retakes?: number;
+          problem?: string | null;
+          attempts?: number;
+          started_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: 'films_owner_id_fkey'; columns: ["owner_id"]; isOneToOne: false; referencedRelation: 'profiles'; referencedColumns: ["id"] },
         ];
       };
       incident_affected_users: {
@@ -833,6 +993,8 @@ export type Database = {
           page_url: string | null;
           created_at: string;
           paid_at: string | null;
+          item: string | null;
+          renews_minor: number | null;
         };
         Insert: {
           id?: string;
@@ -850,6 +1012,8 @@ export type Database = {
           page_url?: string | null;
           created_at?: string;
           paid_at?: string | null;
+          item?: string | null;
+          renews_minor?: number | null;
         };
         Update: {
           id?: string;
@@ -867,6 +1031,8 @@ export type Database = {
           page_url?: string | null;
           created_at?: string;
           paid_at?: string | null;
+          item?: string | null;
+          renews_minor?: number | null;
         };
         Relationships: [
           { foreignKeyName: 'payments_payee_id_fkey'; columns: ["payee_id"]; isOneToOne: false; referencedRelation: 'profiles'; referencedColumns: ["id"] },
@@ -999,6 +1165,7 @@ export type Database = {
           bio: string | null;
           followers: Json;
           media_kit_public: boolean;
+          plan_started_at: string | null;
         };
         Insert: {
           id: string;
@@ -1019,6 +1186,7 @@ export type Database = {
           bio?: string | null;
           followers?: Json;
           media_kit_public?: boolean;
+          plan_started_at?: string | null;
         };
         Update: {
           id?: string;
@@ -1039,6 +1207,7 @@ export type Database = {
           bio?: string | null;
           followers?: Json;
           media_kit_public?: boolean;
+          plan_started_at?: string | null;
         };
         Relationships: [
           { foreignKeyName: 'profiles_guardian_id_fkey'; columns: ["guardian_id"]; isOneToOne: false; referencedRelation: 'profiles'; referencedColumns: ["id"] },
@@ -1203,6 +1372,10 @@ export type Database = {
           subscription_id: string;
           active: boolean;
           updated_at: string;
+          tier: Database['public']['Enums']['subscription_tier'];
+          yearly: boolean;
+          price_minor: number;
+          paid_at: string;
         };
         Insert: {
           user_id: string;
@@ -1210,6 +1383,10 @@ export type Database = {
           subscription_id: string;
           active?: boolean;
           updated_at?: string;
+          tier: Database['public']['Enums']['subscription_tier'];
+          yearly?: boolean;
+          price_minor?: number;
+          paid_at?: string;
         };
         Update: {
           user_id?: string;
@@ -1217,6 +1394,10 @@ export type Database = {
           subscription_id?: string;
           active?: boolean;
           updated_at?: string;
+          tier?: Database['public']['Enums']['subscription_tier'];
+          yearly?: boolean;
+          price_minor?: number;
+          paid_at?: string;
         };
         Relationships: [
           { foreignKeyName: 'subscriptions_user_id_fkey'; columns: ["user_id"]; isOneToOne: false; referencedRelation: 'profiles'; referencedColumns: ["id"] },
@@ -1388,6 +1569,7 @@ export type Database = {
       check_second_step: { Args: never; Returns: undefined };
       claim_channels: { Args: { kind: string; batch: number }; Returns: { user_id: string; channel_id: string; handle: string }[] };
       claim_deliveries: { Args: { batch?: number }; Returns: { id: string; channel: Database['public']['Enums']['notification_channel']; title: string; body: string; email: string; tokens: string[] }[] };
+      claim_film: { Args: never; Returns: string[] };
       claim_pass: { Args: { campaign: string }; Returns: string };
       consume_ai_request: { Args: never; Returns: number };
       create_family_code: { Args: never; Returns: string };
@@ -1397,8 +1579,10 @@ export type Database = {
       executive_days: { Args: { first_day: string; last_day: string }; Returns: { day: string; new_users: number; active_users: number; content: number; checkins: number; b2c_minor: number; b2b_minor: number; ai_calls: number; ai_micros: number; incidents: number }[] };
       executive_now: { Args: never; Returns: { users: number; monthly_users: number; paying: number; partners: number; open_incidents: number; late_incidents: number; payroll_minor: number; roles: Json; tiers: Json }[] };
       export_my_data: { Args: never; Returns: Json };
+      film_allowance: { Args: never; Returns: { tier: Database['public']['Enums']['subscription_tier']; reels_left: number; reel_seconds: number; vlogs_left: number; vlog_seconds: number; previews_left: number; extra_reels: number; extra_vlogs: number; refills_on: string; ends_on: string }[] };
       find_people: { Args: { search: string }; Returns: { id: string; email: string; display_name: string; role: Database['public']['Enums']['user_role']; tier: Database['public']['Enums']['subscription_tier']; created_at: string }[] };
       finish_delivery: { Args: { delivery: string; sent: boolean; problem?: string }; Returns: undefined };
+      finish_film: { Args: { film: string; made_key: string; made_seconds: number; trouble?: string }; Returns: undefined };
       get_employee_pii: { Args: { employee: string }; Returns: { national_id: string; bank_sort_code: string; bank_account: string }[] };
       join_family: { Args: { code: string }; Returns: undefined };
       live_checkins: { Args: { near_lat?: number; near_lng?: number }; Returns: { id: string; spot_id: string; place: string; latitude: number; longitude: number; video_key: string; duration_seconds: number; display_name: string; is_mine: boolean }[] };
@@ -1411,6 +1595,7 @@ export type Database = {
       partner_applicants: { Args: { partner: string }; Returns: { id: string; campaign_id: string; deal: string; budget_minor: number; currency: string; creator: string; handle: string; bio: string; followers: Json; checked: string[]; pitch: string; status: Database['public']['Enums']['application_status']; delivery_url: string; created_at: string }[] };
       partner_report: { Args: { partner: string; days?: number }; Returns: { seen: number; opened: number; taken: number; used: number; clips: number; income_minor: number; deals_minor: number }[] };
       purge_expired_checkins: { Args: never; Returns: string[] };
+      queue_film: { Args: { owner: string; film: string; film_title: string; kind: Database['public']['Enums']['film_format']; film_design: Json; film_seconds: number; only_preview: boolean }; Returns: string };
       raise_alerts: { Args: never; Returns: number };
       record_offer_views: { Args: { campaigns: string[]; were_opened?: boolean }; Returns: undefined };
       redeem_pass: { Args: { pass_code: string }; Returns: { title: string; holder: string; discount_pct: number }[] };
@@ -1422,7 +1607,7 @@ export type Database = {
       set_employee_pii: { Args: { employee: string; national_id: string; bank_sort_code: string; bank_account: string }; Returns: undefined };
       settle_payment: { Args: { payment: string; subscription?: string }; Returns: boolean };
       start_bill_payment: { Args: { token: string }; Returns: string };
-      start_payment: { Args: { what: Database['public']['Enums']['payment_purpose']; subject?: string }; Returns: string };
+      start_payment: { Args: { what: Database['public']['Enums']['payment_purpose']; subject?: string; chosen?: string }; Returns: string };
       support_staff: { Args: never; Returns: { id: string; display_name: string }[] };
       unused_files: { Args: never; Returns: string[] };
     };
@@ -1433,17 +1618,20 @@ export type Database = {
       content_visibility: 'PRIVATE' | 'PUBLIC';
       delivery_status: 'QUEUED' | 'SENT' | 'DELIVERED' | 'FAILED';
       employment_status: 'ACTIVE' | 'ON_LEAVE' | 'TERMINATED';
+      film_format: 'REEL' | 'VLOG';
+      film_paid_by: 'PREVIEW' | 'PLAN' | 'EXTRA';
+      film_status: 'QUEUED' | 'WORKING' | 'READY' | 'FAILED';
       incident_category: 'BUG' | 'PAYMENT' | 'VENUE_DISPUTE' | 'ACCOUNT' | 'SYSTEM_ALERT' | 'OTHER';
       incident_severity: 'P1' | 'P2' | 'P3' | 'P4';
       incident_status: 'OPEN' | 'INVESTIGATING' | 'IDENTIFIED' | 'FIX_DEPLOYED' | 'RESOLVED' | 'CLOSED';
       notification_channel: 'email' | 'push' | 'in_app';
       pass_status: 'PENDING' | 'ACTIVE' | 'USED' | 'CANCELLED';
       pay_basis: 'SALARIED' | 'HOURLY';
-      payment_purpose: 'BILL_SHARE' | 'PRO' | 'TRIP_PASS' | 'FAST_PASS' | 'DEAL';
+      payment_purpose: 'BILL_SHARE' | 'PLAN' | 'TRIP_PASS' | 'FAST_PASS' | 'DEAL' | 'EXTRA';
       payment_status: 'PENDING' | 'PAID' | 'FAILED' | 'REFUNDED';
       payslip_status: 'DRAFT' | 'ISSUED' | 'VOID';
       split_status: 'OPEN' | 'SETTLED' | 'CANCELLED';
-      subscription_tier: 'FREE' | 'PRO' | 'TRIP_PASS';
+      subscription_tier: 'FREE' | 'STUDIO' | 'TRIP_PASS' | 'STARTER' | 'CREATOR';
       time_entry_kind: 'REGULAR' | 'OVERTIME' | 'PTO' | 'SICK';
       time_entry_status: 'DRAFT' | 'SUBMITTED' | 'APPROVED' | 'REJECTED';
       user_role: 'B2C_USER' | 'B2B_PARTNER' | 'SUPPORT_AGENT' | 'HR_FINANCE_MANAGER' | 'SUPER_ADMIN';

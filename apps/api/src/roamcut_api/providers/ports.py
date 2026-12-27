@@ -2,7 +2,7 @@
 """What the business logic may ask of each job. Providers implement these; nothing
 outside providers/ knows which company is behind them."""
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from decimal import Decimal
@@ -71,7 +71,9 @@ class Charge:
     reference: str
     success_url: str
     cancel_url: str
-    monthly: bool = False
+    # A plan renews this often, at this price. The first payment can be lower.
+    renews: Literal["month", "year"] | None = None
+    renews_minor: int = 0
     # The account that receives the money, and the part RoamCut keeps.
     pay_to: str | None = None
     fee_minor: int = 0
@@ -135,6 +137,71 @@ class Cut:
 
 
 @dataclass(frozen=True)
+class Voice:
+    """Someone who can read a script aloud."""
+
+    id: str
+    name: str
+    about: str
+    language: str
+
+
+@dataclass(frozen=True)
+class Spoken:
+    """A recording and what it cost, in millionths of a US dollar."""
+
+    audio: bytes = field(repr=False)
+    letters: int = 0
+    cost_micros: int = 0
+
+
+@dataclass(frozen=True)
+class Words:
+    """A caption and when it shows, in seconds from the start of its scene."""
+
+    text: str
+    start: float
+    end: float
+
+
+@dataclass(frozen=True)
+class Shot:
+    """One scene, ready to be made. `shown` is how much of a clip is used."""
+
+    key: str
+    photo: bool
+    start: float
+    shown: float
+    seconds: float
+    keep_sound: bool = True
+    voice: bytes | None = field(default=None, repr=False)
+    captions: tuple[Words, ...] = ()
+
+
+@dataclass(frozen=True)
+class FilmPlan:
+    """A film, ready to be made. `stop_after` makes only its opening seconds."""
+
+    width: int
+    height: int
+    shots: tuple[Shot, ...]
+    bitrate: str = "6M"
+    beat: bytes | None = field(default=None, repr=False)
+    stop_after: float | None = None
+
+
+@dataclass(frozen=True)
+class Made:
+    """A finished film."""
+
+    video: bytes = field(repr=False)
+    seconds: float
+
+
+type LoadFile = Callable[[str], Awaitable[bytes]]
+
+
+@dataclass(frozen=True)
 class Settings:
     """What a provider receives: its secrets, its settings and nothing else."""
 
@@ -158,8 +225,8 @@ class PaymentsPort(Provider, Protocol):
     async def read_event(self, headers: Mapping[str, str], body: bytes) -> PaymentEvent | None:
         """Check a webhook really came from the provider, then translate it."""
 
-    async def cancel(self, subscription: str) -> None:
-        """Stop a monthly plan from renewing."""
+    async def cancel(self, subscription: str, at_once: bool = False) -> None:
+        """Stop a plan from renewing, or end it now because another replaced it."""
 
     async def open_payout_account(self) -> str:
         """Create an account that can receive money, and return its ID."""
@@ -245,6 +312,25 @@ class VideoPort(Provider, Protocol):
 
     async def seconds(self, video: bytes) -> float:
         """Measure a clip."""
+
+
+class FilmPort(Provider, Protocol):
+    """Makes films from several clips and photos."""
+
+    async def make(self, plan: FilmPlan, load: LoadFile) -> Made:
+        """Make a film, fetching one file at a time."""
+
+
+class VoicePort(Provider, Protocol):
+    """Reads scripts aloud."""
+
+    languages: dict[str, dict[str, str]]
+
+    def voices(self) -> list[Voice]:
+        """List every voice on offer."""
+
+    async def speak(self, voice: str, text: str) -> Spoken:
+        """Read some words aloud as a WAV recording."""
 
 
 class AiPort(Provider, Protocol):

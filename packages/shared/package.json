@@ -7,7 +7,7 @@
   "types": "./src/index.ts",
   "exports": { ".": "./src/index.ts" },
   "scripts": {
-    "test": "node --test tests/tools.test.mjs",
+    "test": "node --test tests/films.test.mjs tests/tools.test.mjs",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": { "typescript": "~6.0.3" }

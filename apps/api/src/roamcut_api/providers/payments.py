@@ -41,17 +41,19 @@ class StripePayments:
         """Create a Checkout page. The reference stops a retry from creating a second one."""
         price = "line_items[0][price_data]"
         form = {
-            "mode": "subscription" if charge.monthly else "payment",
+            "mode": "subscription" if charge.renews else "payment",
             "client_reference_id": charge.reference,
             "success_url": charge.success_url,
             "cancel_url": charge.cancel_url,
             "line_items[0][quantity]": "1",
             f"{price}[currency]": charge.currency.lower(),
-            f"{price}[unit_amount]": str(charge.amount_minor),
+            f"{price}[unit_amount]": str(charge.renews_minor or charge.amount_minor),
             f"{price}[product_data][name]": charge.description,
         }
-        if charge.monthly:
-            form[f"{price}[recurring][interval]"] = "month"
+        if charge.renews:
+            form[f"{price}[recurring][interval]"] = charge.renews
+            if charge.amount_minor < charge.renews_minor:
+                form["discounts[0][coupon]"] = await self._credit(charge)
         else:
             # Stripe copies this to the charge, so a refund can be matched later.
             form["payment_intent_data[metadata][reference]"] = charge.reference
@@ -92,8 +94,31 @@ class StripePayments:
             return PaymentEvent("refunded", (thing.get("metadata") or {}).get("reference"))
         return None
 
-    async def cancel(self, subscription: str) -> None:
-        """Let the paid month finish, then stop."""
+    async def _credit(self, charge: Charge) -> str:
+        """Take unused time on an old plan off the first payment only."""
+        coupon = await self._post(
+            "/v1/coupons",
+            {
+                "amount_off": str(charge.renews_minor - charge.amount_minor),
+                "currency": charge.currency.lower(),
+                "duration": "once",
+                "max_redemptions": "1",
+                "name": "Time left on your old plan",
+            },
+            f"credit-{charge.reference}",
+        )
+        return str(coupon["id"])
+
+    async def cancel(self, subscription: str, at_once: bool = False) -> None:
+        """Let the paid time finish and stop, or stop now because a new plan replaced it."""
+        if at_once:
+            await SharedTools.request_json(
+                self._client,
+                "DELETE",
+                f"{self._url}/v1/subscriptions/{subscription}",
+                headers=self._headers,
+            )
+            return
         await self._post(f"/v1/subscriptions/{subscription}", {"cancel_at_period_end": "true"})
 
     async def open_payout_account(self) -> str:
@@ -169,7 +194,7 @@ class PayPalPayments:
 
     async def create_page(self, charge: Charge) -> PaymentPage:
         """Create an order and return the page where the customer approves it."""
-        if charge.monthly or charge.pay_to:
+        if charge.renews or charge.pay_to:
             raise ProviderNotReady("PayPal can only take one-off payments to RoamCut")
         if charge.currency in ZERO_DECIMAL:
             amount = str(charge.amount_minor)
@@ -228,9 +253,9 @@ class PayPalPayments:
             return PaymentEvent("refunded", thing.get("custom_id"))
         return None
 
-    async def cancel(self, subscription: str) -> None:
-        """Not offered: monthly plans run on Stripe."""
-        raise ProviderNotReady("PayPal does not run monthly plans for RoamCut")
+    async def cancel(self, subscription: str, at_once: bool = False) -> None:
+        """Not offered: plans run on Stripe."""
+        raise ProviderNotReady("PayPal does not run plans that renew for RoamCut")
 
     async def open_payout_account(self) -> str:
         """Not offered: payouts run on Stripe."""

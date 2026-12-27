@@ -1,0 +1,131 @@
+# RoamCut. Author: Ajay Reddy Gopu
+"""How a film is put together: its scenes, how long they last and what is said when."""
+
+import io
+import textwrap
+import wave
+from dataclasses import dataclass
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from roamcut_api.core.beats import Style
+from roamcut_api.providers.ports import Words
+
+type Format = Literal["REEL", "VLOG"]
+
+# Ordinary speech. Used to estimate a film before any voice is paid for.
+LETTERS_A_SECOND = 14.5
+# Quiet before the first line, between lines and after the last.
+LEAD, GAP, TAIL = 0.15, 0.3, 0.35
+# How far a real voice may run past the estimate before the film is refused.
+SPARE = 1.12
+SHAPES: dict[Format, tuple[int, int]] = {"REEL": (9, 16), "VLOG": (16, 9)}
+
+
+class Line(BaseModel):
+    """Something said in a scene, and the voice that says it."""
+
+    model_config = ConfigDict(extra="forbid")
+    voice: str = Field(max_length=60)
+    text: str = Field(min_length=1, max_length=1000)
+
+
+class SceneDesign(BaseModel):
+    """One clip or photo, with any words spoken over it."""
+
+    model_config = ConfigDict(extra="forbid")
+    key: str = Field(max_length=200)
+    kind: Literal["clip", "photo"]
+    # Which part of a clip to use. A photo only has a length.
+    start: float = Field(default=0, ge=0, le=3600)
+    seconds: float = Field(ge=0.5, le=420)
+    lines: list[Line] = Field(default=[], max_length=8)
+
+
+class Design(BaseModel):
+    """Everything needed to make a film."""
+
+    model_config = ConfigDict(extra="forbid")
+    scenes: list[SceneDesign] = Field(min_length=1, max_length=60)
+    music: Style | None = None
+    keep_sound: bool = True
+    captions: bool = True
+
+    @model_validator(mode="after")
+    def _photos_start_at_zero(self) -> "Design":
+        """A photo has no start, so one that claims to is a mistake."""
+        if any(scene.kind == "photo" and scene.start for scene in self.scenes):
+            raise ValueError("A photo has no start time")
+        return self
+
+    def letters(self) -> int:
+        """Count what the voices will read, which is what they charge for."""
+        return sum(len(line.text) for scene in self.scenes for line in scene.lines)
+
+
+Title = Annotated[str, Field(min_length=1, max_length=120)]
+
+
+def scene_length(shown: float, spoken: float) -> float:
+    """A scene lasts as long as its picture or its words, whichever is longer."""
+    return max(shown, spoken + TAIL) if spoken else shown
+
+
+def estimate(design: Design) -> float:
+    """Work out roughly how long a film will be, before its voices exist."""
+    total = 0.0
+    for scene in design.scenes:
+        spoken = sum(len(line.text) / LETTERS_A_SECOND for line in scene.lines)
+        if scene.lines:
+            spoken += LEAD + GAP * (len(scene.lines) - 1)
+        total += scene_length(scene.seconds, spoken)
+    return round(total, 2)
+
+
+@dataclass(frozen=True)
+class Speech:
+    """The voices of one scene joined into one recording."""
+
+    audio: bytes
+    seconds: float
+    # When each line starts and ends.
+    times: tuple[tuple[float, float], ...]
+
+
+def join_lines(recordings: list[bytes]) -> Speech | None:
+    """Put a scene's lines one after another, with a breath between them."""
+    if not recordings:
+        return None
+    file, times, at = io.BytesIO(), [], LEAD
+    with wave.open(file, "wb") as out:
+        for i, recording in enumerate(recordings):
+            with wave.open(io.BytesIO(recording)) as line:
+                if i == 0:
+                    out.setparams(line.getparams())
+                elif line.getframerate() != out.getframerate():
+                    raise ValueError("The voices do not match")
+                rate, size = line.getframerate(), line.getsampwidth() * line.getnchannels()
+                quiet = LEAD if i == 0 else GAP
+                out.writeframes(bytes(round(quiet * rate) * size))
+                at += GAP if i else 0
+                # A streamed header can promise more than there is, so count what arrives.
+                sound = line.readframes(line.getnframes())
+                out.writeframes(sound)
+                length = len(sound) / size / rate
+                times.append((round(at, 3), round(at + length, 3)))
+                at += length
+    return Speech(file.getvalue(), at, tuple(times))
+
+
+def caption_times(text: str, start: float, end: float, across: int) -> list[Words]:
+    """Share a line's words over the time it is spoken, two short rows at a time."""
+    rows = textwrap.wrap(" ".join(text.split()), across)
+    pages = ["\n".join(rows[i : i + 2]) for i in range(0, len(rows), 2)]
+    letters = sum(len(page) for page in pages)
+    captions, at = [], start
+    for page in pages:
+        until = at + (end - start) * len(page) / letters
+        captions.append(Words(page, round(at, 3), round(until, 3)))
+        at = until
+    return captions
