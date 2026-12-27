@@ -2,6 +2,8 @@
 """Reusable helpers with no knowledge of providers, routes or the database."""
 
 import asyncio
+from calendar import monthrange
+from collections.abc import Callable
 from datetime import UTC, date, datetime
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
@@ -38,8 +40,27 @@ class SharedTools:
         return [each + spare] + [each] * (people - 1)
 
     @staticmethod
+    def is_whole_month(start: date, end: date) -> bool:
+        """Say whether two dates cover exactly one calendar month."""
+        last = monthrange(start.year, start.month)[1]
+        return start.day == 1 and end == start.replace(day=last)
+
+    @staticmethod
+    def show_money(amount_minor: int, currency: str) -> str:
+        """Write pence as money, for payslips and messages."""
+        symbol = {"GBP": "£", "EUR": "€", "USD": "$"}.get(currency, f"{currency} ")
+        sign = "-" if amount_minor < 0 else ""
+        return f"{sign}{symbol}{abs(amount_minor) // 100:,}.{abs(amount_minor) % 100:02d}"
+
+    @staticmethod
     async def request_json(
-        client: httpx.AsyncClient, method: str, url: str, *, attempts: int = 2, **options: Any
+        client: httpx.AsyncClient,
+        method: str,
+        url: str,
+        *,
+        attempts: int = 2,
+        explain: Callable[[httpx.Response], Exception | None] | None = None,
+        **options: Any,
     ) -> Any:
         """Call a service and return its JSON, sorting failures into retry-able and final.
 
@@ -56,6 +77,8 @@ class SharedTools:
                 if response.is_success:
                     return response.json() if response.content else None
                 if response.status_code not in (408, 429) and response.status_code < 500:
+                    if explain and (reason := explain(response)):
+                        raise reason
                     # The body can echo keys or personal data, so it is never passed on.
                     raise ProviderRejected(f"{host} refused the request ({response.status_code})")
                 problem = f"{host} is having trouble ({response.status_code})"

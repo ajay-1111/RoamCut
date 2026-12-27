@@ -2,9 +2,11 @@
 """What the business logic may ask of each job. Providers implement these; nothing
 outside providers/ knows which company is behind them."""
 
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any, Protocol
+from decimal import Decimal
+from typing import Any, Literal, Protocol
 
 
 @dataclass(frozen=True)
@@ -25,6 +27,28 @@ class Fact:
     title: str
     text: str
     url: str
+    latitude: float | None = None
+    longitude: float | None = None
+
+
+@dataclass(frozen=True)
+class City:
+    """A town or city someone may travel to."""
+
+    name: str
+    country: str
+    latitude: float
+    longitude: float
+
+
+@dataclass(frozen=True)
+class DayForecast:
+    """One day's weather, for choosing clothes."""
+
+    day: str
+    low_c: float
+    high_c: float
+    rain_percent: int
 
 
 @dataclass(frozen=True)
@@ -47,6 +71,12 @@ class Charge:
     reference: str
     success_url: str
     cancel_url: str
+    monthly: bool = False
+    # The account that receives the money, and the part RoamCut keeps.
+    pay_to: str | None = None
+    fee_minor: int = 0
+    # Close the page early when something is being held, such as a place in a queue.
+    minutes_open: int | None = None
 
 
 @dataclass(frozen=True)
@@ -56,6 +86,39 @@ class PaymentPage:
     provider: str
     provider_id: str
     url: str
+
+
+@dataclass(frozen=True)
+class PaymentEvent:
+    """Something a payment provider told us, in RoamCut's own words."""
+
+    kind: Literal["paid", "renewed", "ended", "refunded"]
+    reference: str | None = None
+    subscription: str | None = None
+    invoice: str | None = None
+    amount_minor: int = 0
+    currency: str = "GBP"
+
+
+@dataclass(frozen=True)
+class Written:
+    """An AI answer and what it cost, in millionths of a US dollar."""
+
+    data: dict[str, Any]
+    model: str
+    input_tokens: int = 0
+    output_tokens: int = 0
+    cost_micros: int = 0
+
+
+@dataclass(frozen=True)
+class Cut:
+    """How to edit a clip. Times are in seconds."""
+
+    start: float
+    seconds: float
+    caption: str | None = None
+    muted: bool = False
 
 
 @dataclass(frozen=True)
@@ -79,12 +142,33 @@ class PaymentsPort(Provider, Protocol):
     async def create_page(self, charge: Charge) -> PaymentPage:
         """Create a hosted payment page, so card details never reach RoamCut."""
 
+    async def read_event(self, headers: Mapping[str, str], body: bytes) -> PaymentEvent | None:
+        """Check a webhook really came from the provider, then translate it."""
+
+    async def cancel(self, subscription: str) -> None:
+        """Stop a monthly plan from renewing."""
+
+    async def open_payout_account(self) -> str:
+        """Create an account that can receive money, and return its ID."""
+
+    async def payout_form(self, account: str, return_url: str) -> str:
+        """Return a page where the person proves who they are and adds a bank account."""
+
+    async def payout_ready(self, account: str) -> bool:
+        """Say whether an account can receive money yet."""
+
 
 class PlacesPort(Provider, Protocol):
     """Finds places."""
 
     async def nearby(self, latitude: float, longitude: float, radius_m: int) -> list[Place]:
         """List places around a point, nearest or most relevant first."""
+
+    async def search(self, words: str) -> list[Place]:
+        """Find places by name."""
+
+    async def find(self, source_id: str) -> Place | None:
+        """Read one place again, so a name typed by an app is never trusted."""
 
 
 class FactsPort(Provider, Protocol):
@@ -93,6 +177,9 @@ class FactsPort(Provider, Protocol):
     async def near(self, latitude: float, longitude: float, radius_m: int) -> list[Fact]:
         """List facts about things around a point."""
 
+    async def about(self, topic: str) -> list[Fact]:
+        """List facts about a topic, for creators who are not filming a place."""
+
 
 class WeatherPort(Provider, Protocol):
     """Reads the forecast."""
@@ -100,15 +187,49 @@ class WeatherPort(Provider, Protocol):
     async def light(self, latitude: float, longitude: float) -> Light:
         """Return the current light and today's sunset."""
 
+    async def days(
+        self, latitude: float, longitude: float, start: str, end: str
+    ) -> list[DayForecast]:
+        """Return the forecast for each day between two dates."""
+
+
+class CitiesPort(Provider, Protocol):
+    """Finds towns and cities."""
+
+    async def find(self, name: str) -> list[City]:
+        """List matching places, most likely first."""
+
+
+class RatesPort(Provider, Protocol):
+    """Reads exchange rates."""
+
+    async def rate(self, base: str, quote: str) -> Decimal:
+        """Return how much of `quote` one unit of `base` buys."""
+
+
+class PushPort(Provider, Protocol):
+    """Sends messages to phones."""
+
+    async def send(self, tokens: list[str], title: str, body: str) -> list[str]:
+        """Send one message and return any tokens that no longer work."""
+
+
+class VideoPort(Provider, Protocol):
+    """Edits clips."""
+
+    async def edit(self, video: bytes, cut: Cut) -> bytes:
+        """Trim and caption a clip, removing hidden details such as its location."""
+
+    async def seconds(self, video: bytes) -> float:
+        """Measure a clip."""
+
 
 class AiPort(Provider, Protocol):
     """Writes structured text."""
 
-    model: str
-
     async def write(
-        self, instructions: str, facts: str, schema: dict[str, Any], image_jpeg: bytes | None = None
-    ) -> dict[str, Any]:
+        self, instructions: str, facts: str, schema: dict[str, Any], images: Sequence[bytes] = ()
+    ) -> Written:
         """Answer from the given facts, in the shape of the JSON schema."""
 
 
@@ -117,6 +238,18 @@ class FilesPort(Provider, Protocol):
 
     async def download_url(self, key: str, seconds: int) -> str:
         """Return a link to a private file that stops working after `seconds`."""
+
+    async def upload_url(self, key: str, seconds: int) -> str:
+        """Return a link that accepts one file by PUT, so uploads skip our server."""
+
+    async def read(self, key: str) -> bytes:
+        """Fetch a file."""
+
+    async def save(self, key: str, data: bytes, content_type: str) -> None:
+        """Store a file."""
+
+    async def delete(self, key: str) -> None:
+        """Delete a file. A missing file is not an error."""
 
 
 class EmailPort(Provider, Protocol):

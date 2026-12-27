@@ -9,8 +9,10 @@ from urllib.parse import quote, urlencode
 import httpx
 
 from roamcut_api.providers.ports import Settings
-from roamcut_api.shared.errors import ProviderRejected
+from roamcut_api.shared.errors import ProviderRejected, ProviderUnavailable
 from roamcut_api.shared.tools import SharedTools
+
+LARGEST_FILE = 120_000_000
 
 
 def sign_s3_url(
@@ -47,6 +49,46 @@ def sign_s3_url(
     return f"https://{host}{quote(path)}?{query}&X-Amz-Signature={signature}"
 
 
+async def fetch_file(
+    client: httpx.AsyncClient, url: str, headers: dict[str, str] | None = None
+) -> bytes:
+    """Download a file, refusing one that is too big to handle safely."""
+    try:
+        async with client.stream("GET", url, headers=headers) as response:
+            if response.status_code == 404:
+                raise ProviderRejected("That file has not been uploaded")
+            if not response.is_success:
+                raise ProviderRejected(f"The file store refused ({response.status_code})")
+            data = bytearray()
+            async for chunk in response.aiter_bytes():
+                data += chunk
+                if len(data) > LARGEST_FILE:
+                    raise ProviderRejected("That file is too big")
+            return bytes(data)
+    except httpx.HTTPError as error:
+        raise ProviderUnavailable("The file store could not be reached") from error
+
+
+async def send_file(
+    client: httpx.AsyncClient,
+    method: str,
+    url: str,
+    data: bytes | None = None,
+    content_type: str | None = None,
+    headers: dict[str, str] | None = None,
+) -> None:
+    """Upload or delete a file. Deleting one that has gone already is fine."""
+    kind = {"Content-Type": content_type} if content_type else {}
+    try:
+        response = await client.request(
+            method, url, content=data, headers={**(headers or {}), **kind}
+        )
+    except httpx.HTTPError as error:
+        raise ProviderUnavailable("The file store could not be reached") from error
+    if not response.is_success and not (method == "DELETE" and response.status_code == 404):
+        raise ProviderRejected(f"The file store refused ({response.status_code})")
+
+
 class R2Files:
     """Cloudflare R2, through its S3-compatible address."""
 
@@ -68,8 +110,28 @@ class R2Files:
 
     async def download_url(self, key: str, seconds: int) -> str:
         """Sign a link locally; no call to Cloudflare is needed."""
+        return self._sign("GET", key, seconds)
+
+    async def upload_url(self, key: str, seconds: int) -> str:
+        """Sign a link that accepts one upload."""
+        return self._sign("PUT", key, seconds)
+
+    async def read(self, key: str) -> bytes:
+        """Fetch a file through a short-lived link."""
+        return await fetch_file(self._client, self._sign("GET", key, 60))
+
+    async def save(self, key: str, data: bytes, content_type: str) -> None:
+        """Store a file through a short-lived link."""
+        await send_file(self._client, "PUT", self._sign("PUT", key, 60), data, content_type)
+
+    async def delete(self, key: str) -> None:
+        """Delete a file. R2 also says yes when it was never there."""
+        await send_file(self._client, "DELETE", self._sign("DELETE", key, 60))
+
+    def _sign(self, method: str, key: str, seconds: int) -> str:
+        """Sign one action on one file."""
         return sign_s3_url(
-            "GET",
+            method,
             self._host,
             f"/{self._bucket}/{key}",
             "auto",
@@ -106,3 +168,29 @@ class SupabaseFiles:
             json={"expiresIn": seconds},
         )
         return f"{self._url}{body['signedURL']}"
+
+    async def upload_url(self, key: str, seconds: int) -> str:
+        """Ask Supabase for a link that accepts one upload. Supabase sets how long it lasts."""
+        body = await SharedTools.request_json(
+            self._client,
+            "POST",
+            f"{self._url}/object/upload/sign/{self._bucket}/{quote(key)}",
+            headers=self._headers,
+        )
+        return f"{self._url}{body['url']}"
+
+    async def read(self, key: str) -> bytes:
+        """Fetch a file with the server's key."""
+        return await fetch_file(self._client, self._address(key), self._headers)
+
+    async def save(self, key: str, data: bytes, content_type: str) -> None:
+        """Store a file with the server's key."""
+        await send_file(self._client, "POST", self._address(key), data, content_type, self._headers)
+
+    async def delete(self, key: str) -> None:
+        """Delete a file with the server's key."""
+        await send_file(self._client, "DELETE", self._address(key), headers=self._headers)
+
+    def _address(self, key: str) -> str:
+        """Return where a file lives."""
+        return f"{self._url}/object/{self._bucket}/{quote(key)}"

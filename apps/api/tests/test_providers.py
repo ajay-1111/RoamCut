@@ -1,5 +1,8 @@
 # RoamCut. Author: Ajay Reddy Gopu
+import hashlib
+import hmac
 import json
+import time
 from collections.abc import Callable
 
 import httpx
@@ -92,27 +95,51 @@ async def test_payments_never_fail_over() -> None:
     assert hosts == ["api.stripe.com"]
 
 
-async def test_places_fall_back_to_openstreetmap() -> None:
+async def test_openstreetmap_places() -> None:
+    seen: list[str] = []
+
     def handler(request: httpx.Request) -> httpx.Response:
-        if "googleapis" in request.url.host:
-            return httpx.Response(500)
+        if "nominatim" in request.url.host:
+            row = {"osm_type": "way", "osm_id": 7, "name": "Pier", "display_name": "Pier, UK"}
+            bad = {"osm_type": None, "osm_id": 8, "name": "?", "lat": "1", "lon": "2"}
+            return httpx.Response(200, json=[{**row, "lat": "1.5", "lon": "2"}, bad])
+        seen.append(request.content.decode())
         way = {"type": "way", "id": 7, "center": {"lat": 1, "lon": 2}, "tags": {"name": "Pier"}}
         return httpx.Response(200, json={"elements": [way]})
 
-    found = await registry(handler).run("places", lambda p: p.nearby(1, 2, 100))
-    assert (found[0].source, found[0].source_id, found[0].name) == (
-        "openstreetmap",
-        "way/7",
-        "Pier",
-    )
+    reg = registry(handler)
+    [near] = await reg.run("places", lambda p: p.nearby(1, 2, 100))
+    assert (near.source, near.source_id, near.name) == ("openstreetmap", "way/7", "Pier")
+    [found] = await reg.run("places", lambda p: p.search("pier"))
+    assert (found.name, found.latitude) == ("Pier, UK", 1.5)
+    assert (await reg.run("places", lambda p: p.find("way/7"))).name == "Pier"
+    assert await reg.run("places", lambda p: p.find("way/7);out;node(1")) is None
+    assert len(seen) == 2
+
+
+async def test_the_backup_is_used_when_the_first_is_down() -> None:
+    models: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        models.append(request.url.path.split("/")[-1])
+        if "lite" in request.url.path:
+            return httpx.Response(503)
+        parts = {"parts": [{"text": "{}"}]}
+        used = {"promptTokenCount": 1000, "candidatesTokenCount": 100, "thoughtsTokenCount": 100}
+        return httpx.Response(200, json={"candidates": [{"content": parts}], "usageMetadata": used})
+
+    answer = await registry(handler).run("ai", lambda p: p.write("i", "f", {}))
+    assert [m.split(":")[0] for m in models] == ["gemini-3.5-flash-lite", "gemini-3.8-flash"]
+    # 1,000 in at $1.50 and 200 out at $7.50 a million is $0.003.
+    assert (answer.output_tokens, answer.cost_micros) == (200, 3000)
 
 
 async def test_a_refusal_does_not_use_the_backup_or_leak_the_reply() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(403, text="bad key secret-GOOGLE_PLACES_API_KEY")
+        return httpx.Response(403, text="bad key secret-GEMINI_API_KEY")
 
     with pytest.raises(ProviderRejected) as caught:
-        await registry(handler).run("places", lambda p: p.nearby(1, 2, 100))
+        await registry(handler).run("ai", lambda p: p.write("i", "f", {}))
     assert "secret-" not in str(caught.value)
 
 
@@ -155,3 +182,139 @@ async def test_mcp_handshake(stream: bool) -> None:
     reg.apply({"mcp": {"enabled": True}})
     assert await reg.run("mcp", lambda p: p.tools()) == ["find"]
     assert methods == ["initialize", "notifications/initialized", "tools/list"]
+
+
+def signed(event: dict, secret: str = "secret-STRIPE_WEBHOOK_SECRET", age: int = 0) -> tuple:
+    """Sign a webhook the way Stripe does."""
+    body = json.dumps(event).encode()
+    stamp = int(time.time()) - age
+    mac = hmac.new(secret.encode(), f"{stamp}.".encode() + body, hashlib.sha256).hexdigest()
+    return {"stripe-signature": f"t={stamp},v1={mac}"}, body
+
+
+def stripe_event(kind: str, **thing: object) -> dict:
+    return {"type": kind, "data": {"object": thing}}
+
+
+async def test_stripe_webhooks_must_be_signed_and_recent() -> None:
+    stripe = registry(ok({})).build("payments", "stripe")
+    paid = stripe_event(
+        "checkout.session.completed", payment_status="paid", client_reference_id="p1"
+    )
+    event = await stripe.read_event(*signed(paid))
+    assert (event.kind, event.reference) == ("paid", "p1")
+    for headers, body in (
+        signed(paid, secret="wrong"),
+        signed(paid, age=600),
+        ({}, b"{}"),
+        ({"stripe-signature": "t=abc,v1="}, b"{}"),
+    ):
+        with pytest.raises(ProviderRejected):
+            await stripe.read_event(headers, body)
+
+
+async def test_stripe_events_that_matter() -> None:
+    stripe = registry(ok({})).build("payments", "stripe")
+    unpaid = stripe_event("checkout.session.completed", payment_status="unpaid")
+    assert await stripe.read_event(*signed(unpaid)) is None
+    renewal = stripe_event(
+        "invoice.paid",
+        id="in_1",
+        billing_reason="subscription_cycle",
+        amount_paid=799,
+        currency="gbp",
+        parent={"subscription_details": {"subscription": "sub_1"}},
+    )
+    event = await stripe.read_event(*signed(renewal))
+    assert (event.kind, event.subscription, event.currency) == ("renewed", "sub_1", "GBP")
+    part = stripe_event("charge.refunded", refunded=False, metadata={"reference": "p1"})
+    assert await stripe.read_event(*signed(part)) is None
+
+
+async def test_stripe_sends_money_to_the_right_person() -> None:
+    forms: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        forms.append(request.content.decode())
+        return httpx.Response(200, json={"id": "cs_1", "url": "https://pay.test"})
+
+    links = ("https://x.test/ok", "https://x.test/no")
+    deal = Charge(5000, "GBP", "Deal", "p1", *links, pay_to="acct_9", fee_minor=500)
+    await registry(handler).run("payments", lambda p: p.create_page(deal))
+    assert "destination%5D=acct_9" in forms[0]
+    assert "application_fee_amount%5D=500" in forms[0]
+    plan = Charge(799, "GBP", "Pro", "p2", *links, monthly=True)
+    await registry(handler).run("payments", lambda p: p.create_page(plan))
+    assert "mode=subscription" in forms[1]
+    assert "interval%5D=month" in forms[1]
+
+
+async def test_paypal_checks_the_sender_then_collects_the_money() -> None:
+    calls: list[str] = []
+    genuine = True
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request.url.path)
+        if request.url.path.endswith("/token"):
+            return httpx.Response(200, json={"access_token": "t"})
+        if "verify-webhook" in request.url.path:
+            state = "SUCCESS" if genuine else "FAILURE"
+            return httpx.Response(200, json={"verification_status": state})
+        return httpx.Response(201, json={})
+
+    paypal = registry(handler).build("payments", "paypal")
+    approved = json.dumps({"event_type": "CHECKOUT.ORDER.APPROVED", "resource": {"id": "O1"}})
+    assert await paypal.read_event({}, approved.encode()) is None
+    assert "/v2/checkout/orders/O1/capture" in calls
+    done = {"event_type": "PAYMENT.CAPTURE.COMPLETED", "resource": {"custom_id": "p1"}}
+    assert (await paypal.read_event({}, json.dumps(done).encode())).reference == "p1"
+    genuine = False
+    with pytest.raises(ProviderRejected):
+        await paypal.read_event({}, json.dumps(done).encode())
+    with pytest.raises(ProviderNotReady):
+        await paypal.create_page(Charge(1, "GBP", "x", "y", "a", "b", monthly=True))
+
+
+async def test_push_reports_phones_that_have_gone() -> None:
+    tickets = [{"status": "ok"}, {"status": "error", "details": {"error": "DeviceNotRegistered"}}]
+    gone = await registry(ok({"data": tickets})).run("push", lambda p: p.send(["a", "b"], "t", "b"))
+    assert gone == ["b"]
+    failed = [{"status": "error", "details": {"error": "MessageRateExceeded"}}]
+    with pytest.raises(ProviderRejected):
+        await registry(ok({"data": failed})).run("push", lambda p: p.send(["a"], "t", "b"))
+
+
+async def test_exchange_rates() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/v2/rate/EUR/GBP"
+        return httpx.Response(200, json={"rate": 0.8712})
+
+    reg = registry(handler)
+    assert str(await reg.run("rates", lambda p: p.rate("EUR", "GBP"))) == "0.8712"
+    assert await reg.run("rates", lambda p: p.rate("GBP", "GBP")) == 1
+
+
+@pytest.mark.parametrize("option", ["r2", "supabase"])
+async def test_file_stores(option: str) -> None:
+    stored: dict[str, bytes] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if "/sign/" in path:
+            return httpx.Response(200, json={"url": "/up?token=1", "signedURL": "/down?token=1"})
+        if request.method in ("PUT", "POST"):
+            stored[path] = request.content
+            return httpx.Response(200)
+        if request.method == "DELETE":
+            return httpx.Response(204 if stored.pop(path, None) else 404)
+        return httpx.Response(200, content=stored[path]) if path in stored else httpx.Response(404)
+
+    keys = {**KEYS, "SUPABASE_URL": "https://db.test"}
+    store = registry(handler, keys).build("files", option)
+    await store.save("clip/a.mp4", b"film", "video/mp4")
+    assert await store.read("clip/a.mp4") == b"film"
+    await store.delete("clip/a.mp4")
+    await store.delete("clip/a.mp4")
+    with pytest.raises(ProviderRejected):
+        await store.read("clip/a.mp4")
+    assert (await store.upload_url("clip/b.mp4", 60)).startswith("https://")

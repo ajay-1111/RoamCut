@@ -98,7 +98,7 @@ test('every public table has RLS on, and only the closed tables have no policy',
     assert.deepEqual(off, []);
     const bare = await q(`select tablename from pg_tables t where schemaname = 'public'
       and not exists (select 1 from pg_policies p where p.schemaname = 'public' and p.tablename = t.tablename)`);
-    assert.deepEqual(bare.map((r) => r.tablename).sort(), ['employee_pii', 'family_codes']);
+    assert.deepEqual(bare.map((r) => r.tablename).sort(), ['activity_days', 'blocks', 'campaign_views', 'checkin_reports', 'employee_pii', 'family_codes']);
   }));
 
 test('only the intended functions and tables are open to clients', () =>
@@ -107,9 +107,16 @@ test('only the intended functions and tables are open to clients', () =>
       where p.pronamespace = 'public'::regnamespace
         and has_function_privilege('authenticated', p.oid, 'execute') order by 1`);
     assert.deepEqual(fns.map((r) => r.proname),
-      ['acknowledge_notification', 'can_use_location', 'consume_ai_request', 'create_family_code',
-        'get_employee_pii', 'join_family', 'live_checkins', 'mark_notification_read',
-        'set_birth_date', 'set_employee_pii']);
+      ['acknowledge_notification', 'answer_application', 'apply_to_deal', 'bill_share',
+        'can_use_location', 'claim_pass', 'consume_ai_request', 'create_family_code', 'deliver_deal',
+        'drop_push_token', 'executive_days', 'executive_now', 'export_my_data', 'find_people',
+        'get_employee_pii', 'join_family', 'live_checkins', 'live_offers', 'mark_active',
+        'mark_notification_read', 'media_kit', 'open_deals', 'partner_applicants', 'partner_report',
+        'record_offer_views', 'redeem_pass', 'report_checkin', 'save_push_token', 'set_birth_date', 'set_employee_pii',
+        'start_payment', 'support_staff']);
+    const open = await q(`select p.proname from pg_proc p where p.pronamespace = 'public'::regnamespace
+      and has_function_privilege('anon', p.oid, 'execute') order by 1`);
+    assert.deepEqual(open.map((r) => r.proname), ['bill_share', 'media_kit']);
     const anon = await q(`select distinct table_name from information_schema.role_table_grants
       where grantee = 'anon' and table_schema = 'public'`);
     assert.deepEqual(anon.map((r) => r.table_name), ['system_configs']);
@@ -119,7 +126,7 @@ test('signed-out visitors see public config only', () =>
   scenario(async ({ as, q, denied }) => {
     await as(null);
     const keys = (await q('select key from public.system_configs')).map((r) => r.key).sort();
-    assert.deepEqual(keys, ['ai.free_tier_daily_requests', 'ai.paid_daily_requests', 'features.flags', 'pricing.b2c']);
+    assert.deepEqual(keys, ['ai.free_tier_daily_requests', 'ai.paid_daily_requests', 'auth.providers', 'features.flags', 'map.style', 'pricing.b2c']);
     await denied('select * from public.profiles');
   }));
 
@@ -183,6 +190,8 @@ test('private content stays private; public content is readable', () =>
 
 test('check-ins always expire after 12 hours', () =>
   scenario(async ({ as, server, q, denied }) => {
+    await server();
+    await file(q, 'v', U.alice);
     await as(U.alice);
     const [row] = await q(`insert into public.vibe_checkins (spot_id, video_key, duration_seconds, expires_at)
       values ('${SPOT}', 'v', 5, now() + interval '1 year') returning (expires_at - created_at)::text as life`);
@@ -370,6 +379,8 @@ test('only SUPER_ADMIN changes configuration', () =>
 
 test('deleting an account removes personal data but keeps payroll and audit records', () =>
   scenario(async ({ as, server, q }) => {
+    await server();
+    await file(q, 'w', U.worker, 'wardrobe');
     await as(U.worker);
     await q(`insert into public.wardrobe_items (image_key) values ('w')`);
     await q(`insert into public.working_hours (employee_id, started_at, ended_at, status)
@@ -385,6 +396,9 @@ test('deleting an account removes personal data but keeps payroll and audit reco
 
 test('live map posts are delayed and anonymous unless the author says otherwise', () =>
   scenario(async ({ as, server, q }) => {
+    await server();
+    await file(q, 'later', U.alice);
+    await file(q, 'named', U.alice);
     await as(U.alice);
     await q(`insert into public.vibe_checkins (spot_id, video_key, duration_seconds, visible_at)
       values ('${SPOT}', 'later', 5, now() - interval '1 day')`);
@@ -464,4 +478,337 @@ test('the daily AI allowance is enforced per person', () =>
     await denied('update public.ai_usage set used = 0');
     await as(U.bob);
     assert.equal((await q('select public.consume_ai_request() as n'))[0].n, 1);
+  }));
+
+/** Adds a stored file for someone, as the server does after an upload. */
+const file = (q, key, owner, kind = 'checkin') =>
+  q('insert into public.files (key, owner_id, kind) values ($1, $2, $3)', [key, owner, kind]);
+
+/** Adds a live offer at the test venue. */
+const offer = async (q, extra = {}) => {
+  const o = { kind: 'SKIP_THE_LINE', venue: VENUE, price: null, capacity: null, budget: null, pct: null, ...extra };
+  const [row] = await q(`insert into public.b2b_campaigns
+    (partner_id, venue_id, kind, title, price_minor, capacity, budget_minor, discount_pct, status)
+    values ($1, $2, $3, 'Skip the queue', $4, $5, $6, $7, 'LIVE') returning id`,
+  [PARTNER, o.venue, o.kind, o.price, o.capacity, o.budget, o.pct]);
+  return row.id;
+};
+
+test('nobody can attach a file that is not theirs', () =>
+  scenario(async ({ as, server, q, denied }) => {
+    await server();
+    await file(q, 'checkin/a', U.alice);
+    await as(U.bob);
+    await denied(`insert into public.vibe_checkins (spot_id, video_key, duration_seconds) values ('${SPOT}', 'checkin/a', 5)`);
+    await denied(`insert into public.wardrobe_items (image_key) values ('checkin/a')`);
+    await denied(`insert into public.content_items (video_key) values ('checkin/a')`);
+    assert.equal((await q('select key from public.files')).length, 0);
+    await denied(`insert into public.files (key, owner_id, kind) values ('x', '${U.bob}', 'clip')`);
+  }));
+
+test('a free pass is limited, works once and only at its own venue', () =>
+  scenario(async ({ as, server, q, denied }) => {
+    await server();
+    const id = await offer(q, { capacity: 1 });
+    await as(U.alice);
+    assert.equal(Number((await q('select left_today from public.live_offers()'))[0].left_today), 1);
+    await q('select public.claim_pass($1)', [id]);
+    await denied(`select public.claim_pass('${id}')`, /already have this pass/);
+    await as(U.bob);
+    await denied(`select public.claim_pass('${id}')`, /all gone/);
+    assert.equal((await q('select id from public.passes')).length, 0, 'passes are private');
+    await as(U.alice);
+    const [{ code }] = await q('select code from public.passes');
+    await denied(`select * from public.redeem_pass('${code}')`, /not one of your passes/);
+    await as(U.partner);
+    const spaced = `${code.slice(0, 4)}-${code.slice(4).toLowerCase()}`;
+    assert.equal((await q('select holder from public.redeem_pass($1)', [spaced]))[0].holder, 'alice');
+    await denied(`select * from public.redeem_pass('${code}')`, /Already used/);
+  }));
+
+test('a paid pass unlocks only when the money arrives, and is refunded cleanly', () =>
+  scenario(async ({ as, server, q, denied }) => {
+    await server();
+    const id = await offer(q, { price: 500 });
+    await as(U.alice);
+    await denied(`select public.claim_pass('${id}')`, /needs a payment/);
+    const [{ pay }] = await q(`select public.start_payment('FAST_PASS', $1) as pay`, [id]);
+    assert.equal((await q(`select public.start_payment('FAST_PASS', $1) as pay`, [id]))[0].pay, pay, 'the same page is reused');
+    const [row] = await q('select amount_minor::int, fee_minor::int, payee_id, status from public.payments');
+    assert.deepEqual(row, { amount_minor: 500, fee_minor: 50, payee_id: U.partner, status: 'PENDING' });
+    assert.equal((await q('select status from public.passes'))[0].status, 'PENDING');
+    await denied(`select public.settle_payment('${pay}')`);
+    await denied(`update public.payments set status = 'PAID'`);
+    await server();
+    assert.equal((await q('select public.settle_payment($1) as ok', [pay]))[0].ok, true);
+    assert.equal((await q('select public.settle_payment($1) as ok', [pay]))[0].ok, false, 'twice is harmless');
+    assert.equal((await q('select status from public.passes'))[0].status, 'ACTIVE');
+    const told = await q(`select user_id, title from public.notifications order by title`);
+    assert.deepEqual(told.map((r) => r.title), ['GBP 4.50 is on its way', 'You paid GBP 5.00']);
+    await q('select public.refund_payment($1)', [pay]);
+    assert.equal((await q('select status from public.passes'))[0].status, 'CANCELLED');
+  }));
+
+test('plans: prices come from settings, Pro renews and ends, a Trip Pass runs out', () =>
+  scenario(async ({ as, server, q, denied }) => {
+    await as(U.alice);
+    const [{ pay }] = await q(`select public.start_payment('PRO') as pay`);
+    assert.equal(Number((await q('select amount_minor from public.payments'))[0].amount_minor), 799);
+    await server();
+    await q(`update public.payments set provider = 'stripe', provider_id = 'cs_1'`);
+    await q(`select public.settle_payment($1, 'sub_1')`, [pay]);
+    await as(U.alice);
+    assert.equal((await q('select tier from public.profiles'))[0].tier, 'PRO');
+    assert.equal((await q('select public.consume_ai_request() as n'))[0].n, 99);
+    await denied(`select public.start_payment('PRO')`, /already have Pro/);
+    await denied(`select public.start_payment('TRIP_PASS')`, /already includes/);
+    await server();
+    for (let i = 0; i < 2; i += 1) await q(`select public.renew_subscription('sub_1', 'in_1', 799, 'gbp')`);
+    assert.equal((await q(`select id from public.payments where status = 'PAID'`)).length, 2, 'a repeated event counts once');
+    await q(`select public.end_subscription('sub_1')`);
+    await q(`update public.profiles set tier_expires_at = now() - interval '1 minute' where id = '${U.alice}'`);
+    await as(U.alice);
+    assert.equal((await q('select public.consume_ai_request() as n'))[0].n, 8, 'back on the free allowance');
+    const [{ pay: trip }] = await q(`select public.start_payment('TRIP_PASS') as pay`);
+    await server();
+    await q('select public.settle_payment($1)', [trip]);
+    const [p] = await q(`select tier, tier_expires_at > now() + interval '13 days' as ok from public.profiles where id = '${U.alice}'`);
+    assert.deepEqual(p, { tier: 'TRIP_PASS', ok: true });
+    await as(U.child);
+    await denied(`select public.start_payment('PRO')`, /under 16s/);
+  }));
+
+test('a friend pays a bill share from a link and sees nothing else', () =>
+  scenario(async ({ as, server, q, denied }) => {
+    await as(U.alice);
+    const [bill] = await q(`insert into public.split_bills (title, currency, total_minor, settle_currency)
+      values ('Dinner', 'GBP', 1000, 'GBP') returning id`);
+    await q(`insert into public.split_bill_participants (split_bill_id, user_id, name, share_minor)
+      values ($1, $2, 'You', 500), ($1, null, 'Tom', 500)`, [bill.id, U.alice]);
+    const [{ pay_token: token }] = await q(`select pay_token from public.split_bill_participants where name = 'Tom'`);
+    await as(null);
+    const [share] = await q('select title, owner_name, amount_minor::int, paid from public.bill_share($1)', [token]);
+    assert.deepEqual(share, { title: 'Dinner', owner_name: 'alice', amount_minor: 500, paid: false });
+    assert.equal((await q('select * from public.bill_share($1)', [id(999)])).length, 0);
+    await denied(`select public.start_bill_payment('${token}')`);
+    await server();
+    const [{ pay }] = await q('select public.start_bill_payment($1) as pay', [token]);
+    assert.equal((await q('select public.start_bill_payment($1) as pay', [token]))[0].pay, pay);
+    await q('select public.settle_payment($1)', [pay]);
+    assert.equal((await q('select status from public.split_bills'))[0].status, 'SETTLED');
+    await denied(`select public.start_bill_payment('${token}')`, /already paid/);
+  }));
+
+test('a brand deal runs from application to payment', () =>
+  scenario(async ({ as, server, q, denied }) => {
+    await server();
+    const deal = await offer(q, { kind: 'CREATOR_SPONSORSHIP', venue: null, budget: 15000 });
+    await as(U.teen);
+    await denied(`select public.apply_to_deal('${deal}', 'Me')`, /over 18s/);
+    assert.equal((await q('select * from public.open_deals()')).length, 0);
+    await as(U.alice);
+    const [{ app }] = await q(`select public.apply_to_deal($1, 'I film cafes') as app`, [deal]);
+    await denied(`select public.deliver_deal('${app}', 'https://x.test/v')`, /not waiting/);
+    await denied(`select public.answer_application('${app}', true)`, /already answered/);
+    await as(U.partner);
+    const [seen] = await q('select creator, handle, pitch from public.partner_applicants($1)', [PARTNER]);
+    assert.deepEqual(seen, { creator: 'alice', handle: null, pitch: 'I film cafes' });
+    await q('select public.answer_application($1, true)', [app]);
+    await denied(`select public.start_payment('DEAL', '${app}')`, /not ready to pay/);
+    await as(U.bob);
+    assert.equal((await q('select * from public.partner_applicants($1)', [PARTNER])).length, 0);
+    await as(U.alice);
+    await q(`select public.deliver_deal($1, 'https://x.test/v')`, [app]);
+    await as(U.partner);
+    const [{ pay }] = await q(`select public.start_payment('DEAL', $1) as pay`, [app]);
+    await server();
+    await q('select public.settle_payment($1)', [pay]);
+    await as(U.alice);
+    assert.equal((await q('select application_status from public.open_deals()'))[0].application_status, 'PAID');
+    const titles = (await q('select title from public.notifications')).map((r) => r.title).sort();
+    assert.deepEqual(titles, ['GBP 135.00 is on its way', 'You got it: Skip the queue']);
+  }));
+
+test('views are counted once per person per day, and only the owner sees the report', () =>
+  scenario(async ({ as, server, q }) => {
+    await server();
+    const id = await offer(q);
+    for (const who of [U.alice, U.bob]) {
+      await as(who);
+      await q('select public.record_offer_views(array[$1]::uuid[])', [id]);
+      await q('select public.record_offer_views(array[$1]::uuid[])', [id]);
+    }
+    await q('select public.record_offer_views(array[$1]::uuid[], true)', [id]);
+    await q('select public.claim_pass($1)', [id]);
+    const report = 'select seen::int, opened::int, taken::int, used::int from public.partner_report($1)';
+    assert.deepEqual((await q(report, [PARTNER]))[0], { seen: 0, opened: 0, taken: 0, used: 0 });
+    await as(U.partner);
+    assert.deepEqual((await q(report, [PARTNER]))[0], { seen: 2, opened: 1, taken: 1, used: 0 });
+  }));
+
+test('approving a business opens the partner portal to its owner', () =>
+  scenario(async ({ as, q, denied }) => {
+    await as(U.alice);
+    const [b] = await q(`insert into public.b2b_partners (business_name, contact_email)
+      values ('Harbour Books', 'a@example.test') returning id`);
+    await denied(`update public.b2b_partners set verification = 'VERIFIED' where id = '${b.id}'`);
+    await as(U.admin);
+    await q(`update public.b2b_partners set verification = 'VERIFIED' where id = $1`, [b.id]);
+    await as(U.alice);
+    assert.equal((await q('select role from public.profiles'))[0].role, 'B2B_PARTNER');
+    assert.equal((await q('select title from public.notifications'))[0].title, 'Harbour Books is approved');
+  }));
+
+test('incident updates reach the people affected, and internal notes do not', () =>
+  scenario(async ({ as, server, q }) => {
+    await as(U.alice);
+    const [ticket] = await q(`insert into public.incidents (category, title) values ('PAYMENT', 'Charged twice') returning id`);
+    await as(U.agent);
+    await q('insert into public.incident_affected_users values ($1, $2)', [ticket.id, U.bob]);
+    await q(`insert into public.incident_updates (incident_id, body, is_internal) values ($1, 'Secret', true)`, [ticket.id]);
+    await q(`insert into public.incident_updates (incident_id, body, new_status) values ($1, 'Refunded', 'RESOLVED')`, [ticket.id]);
+    await server();
+    const sent = await q('select user_id, title, body, requires_acknowledgement as confirm from public.notifications order by user_id');
+    assert.deepEqual(sent, [U.alice, U.bob].map((user_id) => ({
+      user_id, title: 'Resolved: Charged twice', body: 'Refunded', confirm: true })));
+    const work = await q('select id, channel, email, tokens from public.claim_deliveries(10) order by email, channel');
+    assert.equal(work.length, 4, 'email and push for two people');
+    assert.equal((await q('select id from public.claim_deliveries(10)')).length, 0, 'claimed work is not handed out twice');
+    await q('select public.finish_delivery($1, true)', [work[0].id]);
+    await q(`select public.finish_delivery($1, false, 'offline')`, [work[1].id]);
+    const [a, b] = [work[0].id, work[1].id];
+    const states = await q('select id, status from public.notification_deliveries where id = any($1::uuid[])', [[a, b]]);
+    assert.deepEqual(Object.fromEntries(states.map((r) => [r.id, r.status])), { [a]: 'SENT', [b]: 'QUEUED' });
+  }));
+
+test('a phone moves to whoever signed in on it last', () =>
+  scenario(async ({ as, q }) => {
+    await as(U.alice);
+    await q(`select public.save_push_token('ExponentPushToken[abc]')`);
+    await as(U.bob);
+    await q(`select public.save_push_token('ExponentPushToken[abc]')`);
+    assert.equal((await q('select token from public.push_tokens')).length, 1);
+    await as(U.alice);
+    assert.equal((await q('select token from public.push_tokens')).length, 0);
+  }));
+
+test('a media kit is public only for adults who switched it on', () =>
+  scenario(async ({ as, server, q, denied }) => {
+    await as(U.alice);
+    await q(`update public.profiles set handle = 'alice_films', bio = 'Cafes' where id = '${U.alice}'`);
+    await denied(`update public.profiles set tier_expires_at = '2099-01-01' where id = '${U.alice}'`);
+    await as(null);
+    assert.equal((await q(`select * from public.media_kit('alice_films')`)).length, 0);
+    await server();
+    await q(`update public.profiles set media_kit_public = true, handle = coalesce(handle, 'teen_films')
+             where id in ('${U.alice}', '${U.teen}')`);
+    await as(null);
+    assert.equal((await q(`select bio from public.media_kit('Alice_Films')`))[0].bio, 'Cafes');
+    assert.equal((await q(`select * from public.media_kit('teen_films')`)).length, 0);
+  }));
+
+test('late incidents and high AI spend raise one alert each', () =>
+  scenario(async ({ as, server, q }) => {
+    await as(U.alice);
+    await q(`insert into public.incidents (category, title) values ('BUG', 'Slow')`);
+    await server();
+    await q(`update public.incidents set assignee_id = '${U.agent}'`);
+    await q(`update public.incidents set sla_due_at = now() - interval '1 minute'`);
+    await q(`insert into public.ai_calls (kind, model, cost_micros) values ('story', 'm', 21000000)`);
+    assert.equal((await q('select public.raise_alerts() as n'))[0].n, 2);
+    assert.equal((await q('select public.raise_alerts() as n'))[0].n, 0);
+    assert.equal((await q(`select title from public.notifications where user_id = '${U.agent}'`))[0].title, 'Out of time: Slow');
+  }));
+
+test('executive figures count only RoamCut income and are closed to everyone else', () =>
+  scenario(async ({ as, server, q, denied }) => {
+    await server();
+    await q(`insert into public.payments (purpose, subject_id, description, amount_minor, fee_minor, currency, status, paid_at) values
+      ('PRO', '${U.alice}', 'Pro', 799, 0, 'GBP', 'PAID', now()),
+      ('DEAL', '${U.alice}', 'Deal', 15000, 1500, 'GBP', 'PAID', now()),
+      ('BILL_SHARE', '${U.alice}', 'Dinner', 900, 0, 'GBP', 'PAID', now())`);
+    for (const who of [U.alice, U.hr, U.agent, U.partner]) {
+      await as(who);
+      await denied('select * from public.executive_days(current_date, current_date)');
+      await denied('select * from public.executive_now()');
+    }
+    await q('select public.mark_active()');
+    await as(U.admin);
+    const [day] = await q('select b2c_minor::int, b2b_minor::int, active_users::int from public.executive_days(current_date, current_date)');
+    assert.deepEqual(day, { b2c_minor: 799, b2b_minor: 1500, active_users: 1 });
+    const [now] = await q('select users::int, monthly_users::int, roles from public.executive_now()');
+    assert.equal(now.users, Object.keys(U).length);
+    assert.equal(now.roles.HR_FINANCE_MANAGER, 2);
+  }));
+
+test('people search needs a staff role', () =>
+  scenario(async ({ as, q, denied }) => {
+    await as(U.alice);
+    await denied(`select * from public.find_people('bob')`);
+    assert.equal((await q('select * from public.support_staff()')).length, 0);
+    await as(U.hr);
+    assert.deepEqual((await q(`select email from public.find_people('BOB@')`)).map((r) => r.email), ['bob@example.test']);
+    assert.equal((await q(`select * from public.find_people('b')`)).length, 0);
+  }));
+
+test('a data export holds the caller\'s records and nobody else\'s', () =>
+  scenario(async ({ as, server, q }) => {
+    await server();
+    await file(q, 'clip/a', U.alice, 'clip');
+    await file(q, 'clip/b', U.bob, 'clip');
+    await as(U.alice);
+    const [{ mine }] = await q('select public.export_my_data() as mine');
+    assert.equal(mine.account.email, 'alice@example.test');
+    assert.deepEqual(mine.files.map((f) => f.key), ['clip/a']);
+    assert.ok(!JSON.stringify(mine).includes(U.bob));
+  }));
+
+test('AI writing is for over 18s unless the setting changes', () =>
+  scenario(async ({ as, server, q, denied }) => {
+    await as(U.teen);
+    await denied('select public.consume_ai_request()', /over 18s/);
+    await server();
+    await q(`update public.system_configs set value = '16' where key = 'ai.minimum_age'`);
+    await as(U.teen);
+    assert.equal((await q('select public.consume_ai_request() as n'))[0].n, 9);
+  }));
+
+test('a brand can aim a deal by creator size, and creators see what fits first', () =>
+  scenario(async ({ as, server, q }) => {
+    await server();
+    const big = await offer(q, { kind: 'CREATOR_SPONSORSHIP', venue: null, budget: 90000 });
+    await q('update public.b2b_campaigns set min_followers = 100000 where id = $1', [big]);
+    const any = await offer(q, { kind: 'CREATOR_SPONSORSHIP', venue: null, budget: 5000 });
+    await q(`update public.b2b_campaigns set created_at = now() - interval '1 day' where id = $1`, [any]);
+    await as(U.alice);
+    await q(`update public.profiles set followers = '{"instagram": 900, "tiktok": "lots"}' where id = '${U.alice}'`);
+    assert.deepEqual(await q('select id, fits from public.open_deals()'), [{ id: any, fits: true }, { id: big, fits: false }]);
+    await q(`update public.profiles set followers = '{"instagram": 90000, "tiktok": 20000}' where id = '${U.alice}'`);
+    assert.ok((await q('select fits from public.open_deals()')).every((d) => d.fits));
+  }));
+
+test('map clips can be reported and their author blocked without being named', () =>
+  scenario(async ({ as, server, q, changed, denied }) => {
+    await server();
+    await q(`update public.spots set latitude = 51.5, longitude = -0.1, location_source = 'PARTNER'`);
+    await file(q, 'a', U.alice);
+    await file(q, 'b', U.alice);
+    await as(U.alice);
+    await q(`insert into public.vibe_checkins (spot_id, video_key, duration_seconds, share_now)
+      values ('${SPOT}', 'a', 5, true), ('${SPOT}', 'b', 5, true)`);
+    await as(U.bob);
+    const near = 'select id from public.live_checkins(51.6, -0.2)';
+    assert.equal((await q('select id from public.live_checkins(48.8, 2.3)')).length, 0, 'other cities stay out');
+    const [clip] = await q(near);
+    assert.equal((await q(near)).length, 2);
+    await q(`select public.report_checkin($1, 'Rude')`, [clip.id]);
+    assert.equal((await q(near)).length, 1);
+    await q(`select public.report_checkin($1, 'Rude again', true)`, [(await q(near))[0].id]);
+    assert.equal((await q(near)).length, 0);
+    await as(U.hr);
+    assert.equal((await q(near)).length, 2, 'one report does not hide it from others');
+    await as(U.agent);
+    assert.equal(await changed('delete from public.vibe_checkins where id = $1', [clip.id]), 1);
+    await as(U.alice);
+    await denied(`select public.report_checkin('${clip.id}', 'x')`, /has gone/);
   }));
