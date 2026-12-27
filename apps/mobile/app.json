@@ -3,7 +3,7 @@
     "name": "RoamCut",
     "slug": "roamcut",
     "scheme": "roamcut",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "ios": {
@@ -15,7 +15,31 @@
     },
     "plugins": [
       "expo-router",
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "RoamCut uses the camera to film clips and scan receipts.",
+          "microphonePermission": "RoamCut records sound with your clips.",
+          "recordAudioAndroid": true
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "RoamCut uses your location to find facts, places and passes near you."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "RoamCut opens the photos and clips you choose."
+        }
+      ],
+      "expo-notifications",
+      "expo-video",
+      "expo-sharing",
+      "expo-web-browser"
     ],
     "experiments": {
       "typedRoutes": true

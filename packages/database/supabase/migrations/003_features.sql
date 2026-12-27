@@ -1067,6 +1067,21 @@ language sql security definer set search_path = '' as $$
   select video_key from gone;
 $$;
 
+-- Server only: stored files that nothing uses any more. Map clips go an hour after
+-- they expire; other files get two days, so an edit in progress is safe.
+create function public.unused_files() returns setof text
+language sql stable security definer set search_path = '' as $$
+  select f.key from public.files f
+  where (f.kind = 'checkin' and f.created_at < now() - interval '13 hours')
+     or (f.kind = 'clip' and f.created_at < now() - interval '2 days'
+         and not exists (select 1 from public.content_items c where c.video_key = f.key))
+     or (f.kind = 'wardrobe' and f.created_at < now() - interval '2 days'
+         and not exists (select 1 from public.wardrobe_items w where w.image_key = f.key))
+  order by f.created_at limit 100;
+$$;
+create index content_items_video_idx on public.content_items (video_key);
+create index wardrobe_items_image_idx on public.wardrobe_items (image_key);
+
 -- Everything RoamCut holds about the caller, for a data request.
 create function public.export_my_data() returns jsonb
 language sql stable security definer set search_path = '' as $$
@@ -1139,12 +1154,12 @@ begin
              'bill_share', 'start_bill_payment', 'claim_deliveries', 'finish_delivery', 'save_push_token',
              'drop_push_token', 'settle_payment', 'renew_subscription', 'end_subscription', 'refund_payment',
              'partner_report', 'executive_days', 'executive_now', 'mark_active', 'find_people',
-             'support_staff', 'raise_alerts', 'export_my_data', 'purge_expired_checkins']) loop
+             'support_staff', 'raise_alerts', 'export_my_data', 'purge_expired_checkins', 'unused_files']) loop
     execute format('revoke all on function %s from public, anon, authenticated', f.signature);
     execute format('grant execute on function %s to service_role', f.signature);
     if f.name <> all (array['start_bill_payment', 'claim_deliveries', 'finish_delivery', 'settle_payment',
                             'renew_subscription', 'end_subscription', 'refund_payment', 'raise_alerts',
-                            'purge_expired_checkins']) then
+                            'purge_expired_checkins', 'unused_files']) then
       execute format('grant execute on function %s to authenticated', f.signature);
     end if;
   end loop;

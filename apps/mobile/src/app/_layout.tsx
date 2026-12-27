@@ -4,26 +4,37 @@ import {
 } from '@expo-google-fonts/instrument-sans';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
 import { Body, Pill, Screen } from '@/components/ui';
+import { signOut } from '@/lib/push';
 import { SessionProvider, useSession } from '@/lib/session';
+import { SettingsProvider } from '@/lib/settings';
 import { supabase } from '@/lib/supabase';
 
 /** Shows only the screens that this person's sign-in and age allow. */
 function Routes() {
-  const { gate, loading, reload } = useSession();
+  const { gate, loading, reload, age } = useSession();
+  useEffect(() => { if (gate === 'ready') void supabase.rpc('mark_active').then(); }, [gate]);
   if (loading) return null;
   if (gate === 'error') {
     return (
       <Screen title="We could not load your account">
         <Body>Check your connection and try again.</Body>
         <Pill kind="main" label="Try again" onPress={() => void reload()} />
-        <Pill label="Sign out" onPress={() => void supabase.auth.signOut()} />
+        <Pill label="Sign out" onPress={() => void signOut()} />
       </Screen>
     );
   }
+  const ready = gate === 'ready';
   return (
-    <Stack screenOptions={{ headerShown: false, animation: 'fade_from_bottom' }}>
-      <Stack.Protected guard={gate === 'ready'}><Stack.Screen name="(tabs)" /></Stack.Protected>
+    <Stack screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
+      <Stack.Protected guard={ready}>
+        <Stack.Screen name="(tabs)" />
+        {['edit', 'quiz', 'inbox', 'ticket/[id]', 'report', 'script', 'studio', 'outfits', 'passes', 'family', 'plan', 'account'].map((name) => <Stack.Screen key={name} name={name} />)}
+      </Stack.Protected>
+      <Stack.Protected guard={ready && age >= 18}>
+        {['post', 'deals', 'deal/[id]', 'contract', 'kit'].map((name) => <Stack.Screen key={name} name={name} />)}
+      </Stack.Protected>
       <Stack.Protected guard={gate === 'needs-age'}><Stack.Screen name="age" /></Stack.Protected>
       <Stack.Protected guard={gate === 'needs-guardian'}><Stack.Screen name="guardian" /></Stack.Protected>
       <Stack.Protected guard={gate === 'signed-out'}><Stack.Screen name="sign-in" /></Stack.Protected>
@@ -36,9 +47,11 @@ export default function RootLayout() {
   const [ready, failed] = useFonts({ InstrumentSans_400Regular, InstrumentSans_500Medium, InstrumentSans_600SemiBold });
   if (!ready && !failed) return null;
   return (
-    <SessionProvider>
-      <StatusBar style="dark" />
-      <Routes />
-    </SessionProvider>
+    <SettingsProvider>
+      <SessionProvider>
+        <StatusBar style="dark" />
+        <Routes />
+      </SessionProvider>
+    </SettingsProvider>
   );
 }

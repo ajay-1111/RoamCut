@@ -812,3 +812,15 @@ test('map clips can be reported and their author blocked without being named', (
     await as(U.alice);
     await denied(`select public.report_checkin('${clip.id}', 'x')`, /has gone/);
   }));
+
+test('housekeeping finds only files that nothing uses', () =>
+  scenario(async ({ as, server, q, denied }) => {
+    await server();
+    for (const [key, kind] of [['c1', 'clip'], ['c2', 'clip'], ['w1', 'wardrobe'], ['k1', 'checkin']]) await file(q, key, U.alice, kind);
+    await q(`update public.files set created_at = now() - interval '3 days'`);
+    await file(q, 'fresh', U.alice, 'clip');
+    await q(`insert into public.content_items (author_id, video_key) values ('${U.alice}', 'c1')`);
+    assert.deepEqual((await q('select * from public.unused_files() k order by 1')).map((r) => r.k), ['c2', 'k1', 'w1']);
+    await as(U.alice);
+    await denied('select public.unused_files()');
+  }));

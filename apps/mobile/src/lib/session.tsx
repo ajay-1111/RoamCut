@@ -12,6 +12,8 @@ type SessionState = {
   /** Which gate the person is at: a failed load is "error", never "ready". */
   gate: 'signed-out' | 'error' | 'needs-age' | 'needs-guardian' | 'ready';
   reload: () => Promise<void>;
+  /** Whole years, or 0 before a birth date is set. */
+  age: number;
 };
 const SessionContext = createContext<SessionState | null>(null);
 
@@ -57,7 +59,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => { void reload(); }, [reload]);
 
   const value = useMemo(
-    () => ({ session, profile, loading: loading || (!!userId && loadedFor !== userId), gate: gateFor(session, profile), reload }),
+    () => ({ session, profile, loading: loading || (!!userId && loadedFor !== userId), gate: gateFor(session, profile), reload, age: profile?.birth_date ? ageFrom(profile.birth_date) : 0 }),
     [session, profile, loading, loadedFor, userId, reload],
   );
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

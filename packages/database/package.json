@@ -10,7 +10,8 @@
     "test": "node --test tests/rls.test.mjs",
     "typecheck": "tsc --noEmit",
     "db:push": "supabase db push",
-    "gen:types": "node scripts/gen-types.mjs"
+    "gen:types": "node scripts/gen-types.mjs",
+    "demo": "node scripts/demo.mjs"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.6.4",

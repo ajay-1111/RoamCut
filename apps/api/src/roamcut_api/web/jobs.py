@@ -2,12 +2,10 @@
 """Work that nobody waits for: sending messages, deleting expired clips, raising alerts."""
 
 import asyncio
-from datetime import timedelta
 from typing import Any
 
 from roamcut_api.providers.ports import EmailPort, PushPort
 from roamcut_api.shared.errors import ProviderError
-from roamcut_api.shared.tools import SharedTools
 from roamcut_api.web.services import Services, log
 
 EVERY_SECONDS = 15
@@ -32,7 +30,7 @@ async def run_once(services: Services) -> None:
     messages = await services.supabase.rpc(None, "claim_deliveries", {"batch": BATCH})
     await asyncio.gather(*(_deliver(services, message) for message in messages))
     await services.supabase.rpc(None, "purge_expired_checkins")
-    await _delete_old_clips(services)
+    await _delete_unused_files(services)
     await services.supabase.rpc(None, "raise_alerts")
 
 
@@ -72,16 +70,7 @@ async def _push(services: Services, message: dict[str, Any]) -> None:
         await services.supabase.remove(None, "push_tokens", token=f"eq.{token}")
 
 
-async def _delete_old_clips(services: Services) -> None:
-    """Delete map clips an hour after they expire, including any an earlier round missed."""
-    before = SharedTools.now() - timedelta(hours=13)
-    old = await services.supabase.read(
-        None,
-        "files",
-        kind="eq.checkin",
-        created_at=f"lt.{before.isoformat()}",
-        select="key",
-        limit="100",
-    )
-    for file in old:
-        await services.drop_file(file["key"])
+async def _delete_unused_files(services: Services) -> None:
+    """Delete expired map clips and anything nobody kept, a hundred at a time."""
+    for key in await services.supabase.rpc(None, "unused_files"):
+        await services.drop_file(key)

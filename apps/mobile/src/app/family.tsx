@@ -52,7 +52,7 @@ export default function Family() {
   }
 
   return (
-    <Screen title={isChild ? 'What your family can see' : 'Family'}>
+    <Screen back title={isChild ? 'What your family can see' : 'Family'}>
       <Rise>
         <Panel>
           <Body style={{ color: palette.ink }}>
@@ -83,7 +83,6 @@ export default function Family() {
           <Panel><Body>Read this code to your child. It lasts 15 minutes.</Body><Text selectable style={styles.code}>{code}</Text></Panel>
         )}
         {!isChild && <Pill kind="main" label={code ? 'Make a new code' : 'Add a child'} onPress={addChild} />}
-        <Pill label="Sign out" onPress={() => void supabase.auth.signOut()} />
       </Rise>
     </Screen>
   );

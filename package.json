@@ -16,7 +16,8 @@
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
-    "gen:types": "npm run gen:types -w @roamcut/database"
+    "gen:types": "npm run gen:types -w @roamcut/database",
+    "demo": "npm run demo -w @roamcut/database"
   },
   "devDependencies": {
     "turbo": "^2.11.17"

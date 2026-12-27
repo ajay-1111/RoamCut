@@ -1389,6 +1389,7 @@ export type Database = {
       start_bill_payment: { Args: { token: string }; Returns: string };
       start_payment: { Args: { what: Database['public']['Enums']['payment_purpose']; subject?: string }; Returns: string };
       support_staff: { Args: never; Returns: { id: string; display_name: string }[] };
+      unused_files: { Args: never; Returns: string[] };
     };
     Enums: {
       application_status: 'APPLIED' | 'ACCEPTED' | 'DECLINED' | 'DELIVERED' | 'PAID';

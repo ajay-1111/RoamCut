@@ -125,7 +125,6 @@ async def check_in(
     except ProviderError:
         await services.drop_file(key)
         raise
-    await services.drop_file(body.key)
     return {"id": saved["id"], "visible_at": saved["visible_at"]}
 
 
