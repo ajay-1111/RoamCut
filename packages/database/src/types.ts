@@ -392,6 +392,47 @@ export type Database = {
           { foreignKeyName: 'deal_applications_creator_id_fkey'; columns: ["creator_id"]; isOneToOne: false; referencedRelation: 'profiles'; referencedColumns: ["id"] },
         ];
       };
+      directions: {
+        Row: {
+          id: string;
+          owner_id: string;
+          brief: Json;
+          answer: Json | null;
+          status: Database['public']['Enums']['film_status'];
+          problem: string | null;
+          attempts: number;
+          started_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          owner_id: string;
+          brief: Json;
+          answer?: Json | null;
+          status?: Database['public']['Enums']['film_status'];
+          problem?: string | null;
+          attempts?: number;
+          started_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          owner_id?: string;
+          brief?: Json;
+          answer?: Json | null;
+          status?: Database['public']['Enums']['film_status'];
+          problem?: string | null;
+          attempts?: number;
+          started_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: 'directions_owner_id_fkey'; columns: ["owner_id"]; isOneToOne: false; referencedRelation: 'profiles'; referencedColumns: ["id"] },
+        ];
+      };
       employee_pii: {
         Row: {
           employee_id: string;
@@ -555,18 +596,21 @@ export type Database = {
           owner_id: string;
           kind: string;
           created_at: string;
+          credit: string;
         };
         Insert: {
           key: string;
           owner_id: string;
           kind: string;
           created_at?: string;
+          credit?: string;
         };
         Update: {
           key?: string;
           owner_id?: string;
           kind?: string;
           created_at?: string;
+          credit?: string;
         };
         Relationships: [
           { foreignKeyName: 'files_owner_id_fkey'; columns: ["owner_id"]; isOneToOne: false; referencedRelation: 'profiles'; referencedColumns: ["id"] },
@@ -1569,11 +1613,13 @@ export type Database = {
       check_second_step: { Args: never; Returns: undefined };
       claim_channels: { Args: { kind: string; batch: number }; Returns: { user_id: string; channel_id: string; handle: string }[] };
       claim_deliveries: { Args: { batch?: number }; Returns: { id: string; channel: Database['public']['Enums']['notification_channel']; title: string; body: string; email: string; tokens: string[] }[] };
+      claim_direction: { Args: never; Returns: string[] };
       claim_film: { Args: never; Returns: string[] };
       claim_pass: { Args: { campaign: string }; Returns: string };
       consume_ai_request: { Args: never; Returns: number };
       create_family_code: { Args: never; Returns: string };
       deliver_deal: { Args: { application: string; url: string }; Returns: undefined };
+      directions_left: { Args: never; Returns: number };
       drop_push_token: { Args: { device_token: string }; Returns: undefined };
       end_subscription: { Args: { subscription: string }; Returns: undefined };
       executive_days: { Args: { first_day: string; last_day: string }; Returns: { day: string; new_users: number; active_users: number; content: number; checkins: number; b2c_minor: number; b2b_minor: number; ai_calls: number; ai_micros: number; incidents: number }[] };
@@ -1582,6 +1628,7 @@ export type Database = {
       film_allowance: { Args: never; Returns: { tier: Database['public']['Enums']['subscription_tier']; reels_left: number; reel_seconds: number; vlogs_left: number; vlog_seconds: number; previews_left: number; extra_reels: number; extra_vlogs: number; refills_on: string; ends_on: string }[] };
       find_people: { Args: { search: string }; Returns: { id: string; email: string; display_name: string; role: Database['public']['Enums']['user_role']; tier: Database['public']['Enums']['subscription_tier']; created_at: string }[] };
       finish_delivery: { Args: { delivery: string; sent: boolean; problem?: string }; Returns: undefined };
+      finish_direction: { Args: { direction: string; answer: Json; trouble?: string }; Returns: undefined };
       finish_film: { Args: { film: string; made_key: string; made_seconds: number; trouble?: string }; Returns: undefined };
       get_employee_pii: { Args: { employee: string }; Returns: { national_id: string; bank_sort_code: string; bank_account: string }[] };
       join_family: { Args: { code: string }; Returns: undefined };
@@ -1595,6 +1642,7 @@ export type Database = {
       partner_applicants: { Args: { partner: string }; Returns: { id: string; campaign_id: string; deal: string; budget_minor: number; currency: string; creator: string; handle: string; bio: string; followers: Json; checked: string[]; pitch: string; status: Database['public']['Enums']['application_status']; delivery_url: string; created_at: string }[] };
       partner_report: { Args: { partner: string; days?: number }; Returns: { seen: number; opened: number; taken: number; used: number; clips: number; income_minor: number; deals_minor: number }[] };
       purge_expired_checkins: { Args: never; Returns: string[] };
+      queue_direction: { Args: { owner: string; wanted: Json }; Returns: string };
       queue_film: { Args: { owner: string; film: string; film_title: string; kind: Database['public']['Enums']['film_format']; film_design: Json; film_seconds: number; only_preview: boolean }; Returns: string };
       raise_alerts: { Args: never; Returns: number };
       record_offer_views: { Args: { campaigns: string[]; were_opened?: boolean }; Returns: undefined };

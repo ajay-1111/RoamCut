@@ -68,6 +68,7 @@ class SharedTools:
         """
         tries = attempts if method.upper() == "GET" else 1
         for attempt in range(1, tries + 1):
+            wait = 0.2 * attempt
             try:
                 response = await client.request(method, url, **options)
             except httpx.HTTPError as error:
@@ -82,6 +83,10 @@ class SharedTools:
                     # The body can echo keys or personal data, so it is never passed on.
                     raise ProviderRejected(f"{host} refused the request ({response.status_code})")
                 problem = f"{host} is having trouble ({response.status_code})"
+                # A busy service often says how long to wait. Longer than this is not worth it.
+                asked = response.headers.get("retry-after", "")
+                if asked.isdigit() and int(asked) <= 6:
+                    wait = max(wait, int(asked))
             if attempt < tries:
-                await asyncio.sleep(0.2 * attempt)
+                await asyncio.sleep(wait)
         raise ProviderUnavailable(problem)

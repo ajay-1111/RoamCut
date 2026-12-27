@@ -5,7 +5,7 @@ export type FilmFormat = 'REEL' | 'VLOG';
 export type Tier = 'FREE' | 'TRIP_PASS' | 'STARTER' | 'CREATOR' | 'STUDIO';
 export type Plan = {
   monthly_minor?: number; yearly_minor?: number; price_minor?: number; days?: number;
-  reels: number; reel_seconds: number; vlogs: number; vlog_seconds: number; previews: number; height: number;
+  reels: number; reel_seconds: number; vlogs: number; vlog_seconds: number; previews: number; directions?: number; height: number;
 };
 export type Extra = { name: string; format: FilmFormat; count: number; seconds: number; price_minor: number };
 /** The `plans.matrix` setting, which decides every price and limit. */
@@ -16,13 +16,19 @@ export type PlanMatrix = {
 export const planNames: Record<Tier, string> = { FREE: 'Free', TRIP_PASS: 'Trip Pass', STARTER: 'Starter', CREATOR: 'Creator', STUDIO: 'Studio' };
 
 // The same numbers as apps/api/src/roamcut_api/core/films.py. A test compares them.
-export const pace = { lettersASecond: 14.5, lead: 0.15, gap: 0.3, tail: 0.35 };
+export const pace = { lettersASecond: 14.5, slow: 4, lead: 0.15, gap: 0.3, tail: 0.35 };
+
+/** Counts how long some words take to say, in letters. "1834" takes far longer than "four". */
+export function lettersSaid(text: string): number {
+  const words = text.trim();
+  return words.length + pace.slow * (words.match(/[0-9]|[.,?!:;](?=\s)/g)?.length ?? 0);
+}
 
 /** How long a scene lasts: its picture or its words, whichever is longer. */
 export function sceneLength(seconds: number, lines: { text: string }[]): number {
   const said = lines.filter((l) => l.text.trim());
   if (!said.length) return seconds;
-  const spoken = said.reduce((sum, l) => sum + l.text.trim().length / pace.lettersASecond, 0) + pace.lead + pace.gap * (said.length - 1);
+  const spoken = said.reduce((sum, l) => sum + lettersSaid(l.text) / pace.lettersASecond, 0) + pace.lead + pace.gap * (said.length - 1);
   return Math.max(seconds, spoken + pace.tail);
 }
 
@@ -36,6 +42,7 @@ export function sayLength(seconds: number): string {
 export function planPoints(plan: Plan): string[] {
   const per = plan.days ? '' : ' a month';
   return [
+    ...(plan.directions ? [`${plan.directions} films written for you${per}`] : []),
     `${plan.reels} reels${per}, up to ${sayLength(plan.reel_seconds)} each`,
     plan.vlogs ? `${plan.vlogs} vlog${plan.vlogs > 1 ? 's' : ''}${per}, up to ${sayLength(plan.vlog_seconds)}${plan.vlogs > 1 ? ' each' : ''}` : 'No vlogs',
     `${plan.previews} free previews${per}`,

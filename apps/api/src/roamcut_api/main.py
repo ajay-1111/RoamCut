@@ -12,9 +12,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from roamcut_api.shared.errors import ProviderError, ProviderNotReady, Refused
-from roamcut_api.web.films import make_forever
+from roamcut_api.web.directions import direct_next
+from roamcut_api.web.films import make_next, work_forever
 from roamcut_api.web.jobs import run_forever
-from roamcut_api.web.routes import camera, films, kit, life, map, money, staff
+from roamcut_api.web.routes import camera, directions, films, kit, life, map, money, staff
 from roamcut_api.web.services import Services, log
 
 USER_AGENT = "RoamCut/0.2 (https://github.com/ajay-1111/RoamCut)"
@@ -34,10 +35,11 @@ def create_app(
             services = app.state.services = Services(client, env)
             jobs: list[asyncio.Task[None]] = []
             if env.get("RUN_JOBS") == "1":
-                # Films get their own loop, because one can take minutes.
+                # Films and plans get their own loops, because a film can take minutes.
                 jobs = [
                     asyncio.create_task(run_forever(services)),
-                    asyncio.create_task(make_forever(services)),
+                    asyncio.create_task(work_forever(services, "film", make_next)),
+                    asyncio.create_task(work_forever(services, "director", direct_next)),
                 ]
             yield
             for job in jobs:
@@ -59,7 +61,7 @@ def create_app(
         """Say the app is up. Checks nothing else, so hosting can poll it freely."""
         return {"status": "ok"}
 
-    for part in (camera, films, map, money, life, kit, staff):
+    for part in (camera, directions, films, map, money, life, kit, staff):
         app.include_router(part.router)
     return app
 

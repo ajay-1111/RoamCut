@@ -2,6 +2,7 @@
 """How a film is put together: its scenes, how long they last and what is said when."""
 
 import io
+import re
 import textwrap
 import wave
 from dataclasses import dataclass
@@ -16,6 +17,8 @@ type Format = Literal["REEL", "VLOG"]
 
 # Ordinary speech. Used to estimate a film before any voice is paid for.
 LETTERS_A_SECOND = 14.5
+# A figure is one letter to write but several to say, and a comma or full stop is a breath.
+SLOW = 4
 # Quiet before the first line, between lines and after the last.
 LEAD, GAP, TAIL = 0.15, 0.3, 0.35
 # How far a real voice may run past the estimate before the film is refused.
@@ -41,6 +44,9 @@ class SceneDesign(BaseModel):
     start: float = Field(default=0, ge=0, le=3600)
     seconds: float = Field(ge=0.5, le=420)
     lines: list[Line] = Field(default=[], max_length=8)
+    # Fill the frame instead of showing the whole picture, and where its subject is.
+    fill: bool = False
+    focus: float = Field(default=0.5, ge=0, le=1)
 
 
 class Design(BaseModel):
@@ -51,6 +57,10 @@ class Design(BaseModel):
     music: Style | None = None
     keep_sound: bool = True
     captions: bool = True
+    # Large words over the opening scene.
+    headline: str = Field(default="", max_length=60)
+    # The length to aim for. Photos stay a little longer when the voices are quick.
+    length: float | None = Field(default=None, ge=1, le=420)
 
     @model_validator(mode="after")
     def _photos_start_at_zero(self) -> "Design":
@@ -67,6 +77,12 @@ class Design(BaseModel):
 Title = Annotated[str, Field(min_length=1, max_length=120)]
 
 
+def letters_said(text: str) -> int:
+    """Count how long some words take to say, in letters. "1834" takes far longer than "four"."""
+    words = text.strip()
+    return len(words) + SLOW * len(re.findall(r"[0-9]|[.,?!:;](?=\s)", words))
+
+
 def scene_length(shown: float, spoken: float) -> float:
     """A scene lasts as long as its picture or its words, whichever is longer."""
     return max(shown, spoken + TAIL) if spoken else shown
@@ -76,7 +92,7 @@ def estimate(design: Design) -> float:
     """Work out roughly how long a film will be, before its voices exist."""
     total = 0.0
     for scene in design.scenes:
-        spoken = sum(len(line.text) / LETTERS_A_SECOND for line in scene.lines)
+        spoken = sum(letters_said(line.text) / LETTERS_A_SECOND for line in scene.lines)
         if scene.lines:
             spoken += LEAD + GAP * (len(scene.lines) - 1)
         total += scene_length(scene.seconds, spoken)
@@ -118,10 +134,30 @@ def join_lines(recordings: list[bytes]) -> Speech | None:
     return Speech(file.getvalue(), at, tuple(times))
 
 
+def _even_rows(text: str, across: int) -> str:
+    """Share words evenly between the rows they need, so no row holds one lonely word."""
+    rows = textwrap.wrap(text, across)
+    for narrower in range(across - 1, 0, -1):
+        tighter = textwrap.wrap(text, narrower, break_long_words=False)
+        if len(tighter) > len(rows) or max(map(len, tighter)) > narrower:
+            break
+        rows = tighter
+    return "\n".join(rows)
+
+
+def slack(seconds: list[float], photos: list[bool], length: float) -> list[float]:
+    """Stretch photos evenly, by at most a second and a half each, to reach a length."""
+    short = length - sum(seconds)
+    if short <= 0 or not any(photos):
+        return seconds
+    more = min(short / sum(photos), 1.5)
+    return [s + more if photo else s for s, photo in zip(seconds, photos, strict=True)]
+
+
 def caption_times(text: str, start: float, end: float, across: int) -> list[Words]:
     """Share a line's words over the time it is spoken, two short rows at a time."""
     rows = textwrap.wrap(" ".join(text.split()), across)
-    pages = ["\n".join(rows[i : i + 2]) for i in range(0, len(rows), 2)]
+    pages = [_even_rows(" ".join(rows[i : i + 2]), across) for i in range(0, len(rows), 2)]
     letters = sum(len(page) for page in pages)
     captions, at = [], start
     for page in pages:

@@ -29,6 +29,8 @@ export const icons = {
   store: 'M4 9.500V20h16V9.500M3 9l2-5h14l2 5a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0zM10 20v-5h4v5',
   clock: 'M12 20.500a8.500 8.500 0 1 0 0-17 8.500 8.500 0 0 0 0 17zM12 7.500V12l3 2',
   play: 'M12 20.500a8.500 8.500 0 1 0 0-17 8.500 8.500 0 0 0 0 17zM10.500 9l4.500 3-4.500 3z',
+  food: 'M7 3v7a2.500 2.500 0 0 0 5 0V3M9.500 12.500V21M17 21v-7h-2.500V8c0-3 1-5 2.500-5z',
+  wand: 'M4.500 19.500L14 10M17.500 3v5M15 5.500h5M20 12.500v3M18.500 14h3M9 3.500v3M7.500 5h3',
 } as const;
 export type IconName = keyof typeof icons;
 
@@ -36,5 +38,5 @@ export type IconName = keyof typeof icons;
 export const iconTones: Record<IconName, Tone> = {
   home: 'red', map: 'blue', camera: 'red', split: 'blue', me: 'mocha', inbox: 'red', family: 'blue', shirt: 'red', deal: 'mocha', pen: 'blue',
   pass: 'red', star: 'red', shield: 'blue', film: 'red', back: 'mocha', next: 'mocha', close: 'mocha', flip: 'mocha', chart: 'blue', people: 'red',
-  money: 'mocha', plug: 'blue', help: 'red', store: 'red', clock: 'blue', play: 'red',
+  money: 'mocha', plug: 'blue', help: 'red', store: 'red', clock: 'blue', play: 'red', food: 'red', wand: 'blue',
 };

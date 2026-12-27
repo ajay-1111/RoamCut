@@ -32,6 +32,28 @@ class Fact:
 
 
 @dataclass(frozen=True)
+class Picture:
+    """A photo that anyone may use, even to earn money. `credit` is empty if none is needed."""
+
+    title: str
+    about: str
+    page: str
+    # A large copy for the film, and a small one for looking at.
+    url: str
+    small_url: str
+    credit: str = ""
+
+
+@dataclass(frozen=True)
+class Look:
+    """What a clip or photo shows: a few small JPEG frames, and when each one appears."""
+
+    # A photo lasts no time.
+    seconds: float
+    frames: tuple[tuple[float, bytes], ...] = field(repr=False)
+
+
+@dataclass(frozen=True)
 class City:
     """A town or city someone may travel to."""
 
@@ -176,6 +198,12 @@ class Shot:
     keep_sound: bool = True
     voice: bytes | None = field(default=None, repr=False)
     captions: tuple[Words, ...] = ()
+    # Fill the frame, keeping `focus` in view: 0 is the left edge and 1 the right.
+    fill: bool = False
+    focus: float = 0.5
+    # Large words at the start, and the name of whoever took the picture.
+    headline: str = ""
+    credit: str = ""
 
 
 @dataclass(frozen=True)
@@ -260,6 +288,19 @@ class FactsPort(Provider, Protocol):
     async def about(self, topic: str) -> list[Fact]:
         """List facts about a topic, for creators who are not filming a place."""
 
+    async def article(self, topic: str) -> Fact | None:
+        """Read much more about the one thing that best matches a topic."""
+
+
+class PicturesPort(Provider, Protocol):
+    """Finds photos that may be used for free, even to earn money."""
+
+    async def find(self, words: str, count: int) -> list[Picture]:
+        """List photos, best match first."""
+
+    async def fetch(self, url: str) -> bytes:
+        """Download one of them as a JPEG."""
+
 
 class WeatherPort(Provider, Protocol):
     """Reads the forecast."""
@@ -313,12 +354,18 @@ class VideoPort(Provider, Protocol):
     async def seconds(self, video: bytes) -> float:
         """Measure a clip."""
 
+    async def look(self, file: bytes, photo: bool) -> Look:
+        """Take small pictures of a clip or photo, so that AI can see what it shows."""
+
 
 class FilmPort(Provider, Protocol):
     """Makes films from several clips and photos."""
 
     async def make(self, plan: FilmPlan, load: LoadFile) -> Made:
         """Make a film, fetching one file at a time."""
+
+    async def cover(self, file: bytes, shot: Shot, width: int, height: int) -> bytes:
+        """Make a thumbnail from a shot's picture and headline."""
 
 
 class VoicePort(Provider, Protocol):

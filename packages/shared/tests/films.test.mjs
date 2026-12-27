@@ -31,8 +31,8 @@ test('names in a script become speakers', () => {
 });
 
 test('plans read naturally', () => {
-  assert.deepEqual(planPoints({ reels: 15, reel_seconds: 60, vlogs: 2, vlog_seconds: 420, previews: 60, height: 1080 }),
-    ['15 reels a month, up to 1 minute each', '2 vlogs a month, up to 7 minutes each', '60 free previews a month', 'Full HD']);
+  assert.deepEqual(planPoints({ reels: 15, reel_seconds: 60, vlogs: 2, vlog_seconds: 420, previews: 60, height: 1080, directions: 30 }),
+    ['30 films written for you a month', '15 reels a month, up to 1 minute each', '2 vlogs a month, up to 7 minutes each', '60 free previews a month', 'Full HD']);
   assert.equal(sayLength(45), '45 seconds');
   assert.equal(sayLength(150), '2 min 30 s');
 });

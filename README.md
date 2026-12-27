@@ -25,6 +25,7 @@ For travellers, and for small, medium and big content creators: find the spot, f
 | Area | What you can do |
 | --- | --- |
 | **Film** | Spot a landmark and get a short script from credited facts, a framing tip and the light right now. Trim, caption, add one of RoamCut's own beats and cut in time |
+| **Films made for you** | Pick a type, such as history, promotion or review, and name a place or share your pictures. AI writes a hook and script from checked facts, picks free photos, makes the thumbnail and builds the film |
 | **Reels and vlogs** | Join clips and photos into a 1-minute reel or a 7-minute vlog. Google voices read your script, one narrator or a whole cast, in 10 languages |
 | **Live map** | See clips that vanish after 12 hours and passes from places nearby. Posts start anonymous and 30 minutes late |
 | **Creators** | Keep scripts and clips in a studio, share a media kit with checked YouTube and Instagram numbers, apply for paid deals, and check a contract for costly clauses |
@@ -55,10 +56,12 @@ Every price and limit is one setting, `plans.matrix`, which an administrator can
 | Creator | £4.99 a month | 10, up to 1 minute | 1, up to 4 minutes |
 | Studio | £8.99 a month | 15, up to 1 minute | 2, up to 7 minutes |
 
-Everyone can preview the first 10 seconds of any film for free. Members can add five reels for £1.49 or
-a vlog for 99p. A year costs ten months, and changes to a finished film are free twice.
+Each plan also includes films that AI writes for you: 3 a month on Free, 10 on Starter and Trip Pass,
+20 on Creator and 30 on Studio. Everyone can preview the first 10 seconds of any film for free. Members
+can add five reels for £1.49 or a vlog for 99p. A year costs ten months, and changes to a finished film
+are free twice.
 
-The database has 41 tables, each with its own access rules, plus an audit log nobody can edit.
+The database has 42 tables, each with its own access rules, plus an audit log nobody can edit.
 
 ![The console overview](docs/screenshots/console.png)
 
@@ -239,6 +242,10 @@ merges only when all checks pass. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 **Providers**
 
+- Set `OPENVERSE_CLIENT_ID` and `OPENVERSE_CLIENT_SECRET` (free), or picture searches stop after a few
+  an hour whenever Wikimedia is busy.
+- Only public domain, CC0 and CC BY photos are used. CC BY photos carry a small credit on screen, and
+  the post text lists them. Keep both.
 - Turn on Google's Text-to-Speech API and put its key in `GOOGLE_TTS_API_KEY`. Restrict that key to
   this one API.
 - Get a YouTube Data API key, and Meta's approval for Instagram's Business Discovery, for checked

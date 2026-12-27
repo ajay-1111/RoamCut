@@ -22,6 +22,8 @@ class GeminiAI:
             settings.values["usd_per_million_in"],
             settings.values["usd_per_million_out"],
         )
+        # How much detail to read in pictures, and how freely to write.
+        self._more = settings.values.get("generation", {})
         self._url = f"{settings.values['base_url']}/v1beta/models/{self.model}"
         self._headers = {"x-goog-api-key": settings.secrets["api_key"]}
         self._client = client
@@ -50,6 +52,7 @@ class GeminiAI:
                     "responseMimeType": "application/json",
                     "responseSchema": schema,
                     "temperature": 0.4,
+                    **self._more,
                 },
             },
         )

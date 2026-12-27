@@ -53,6 +53,26 @@ label = "Wikipedia"
 class = "facts:WikipediaFacts"
 settings = { base_url = "https://en.wikipedia.org" }
 
+# Only photos that may be used to earn money: public domain, CC0 or CC BY. Photos
+# marked "share alike" are left out, because they could decide a whole film's licence.
+[jobs.pictures]
+label = "Free pictures"
+active = "wikimedia"
+backup = "openverse"
+enabled = true
+auto_failover = true
+[jobs.pictures.options.wikimedia]
+label = "Wikimedia Commons"
+class = "pictures:WikimediaPictures"
+settings = { base_url = "https://commons.wikimedia.org", articles = "en.wikipedia.org", hosts = ["upload.wikimedia.org", "thumb.wikimedia.org"] }
+# Works without keys for a few searches an hour. Free keys raise that.
+[jobs.pictures.options.openverse]
+label = "Openverse"
+class = "pictures:OpenversePictures"
+secrets = { client_id = "OPENVERSE_CLIENT_ID", client_secret = "OPENVERSE_CLIENT_SECRET" }
+optional_secrets = true
+settings = { base_url = "https://api.openverse.org", hosts = ["live.staticflickr.com", "upload.wikimedia.org"] }
+
 [jobs.weather]
 label = "Weather"
 active = "open_meteo"
@@ -130,6 +150,30 @@ label = "Gemini Flash"
 class = "ai:GeminiAI"
 secrets = { api_key = "GEMINI_API_KEY" }
 settings = { base_url = "https://generativelanguage.googleapis.com", model = "gemini-3.8-flash", usd_per_million_in = 1.50, usd_per_million_out = 7.50 }
+
+# Plans whole films, so it gets a stronger model than short scripts do. Carbon is
+# Google's best, and costs almost three times as much as Hydrogen.
+[jobs.director]
+label = "Film director"
+active = "gemini_hydrogen"
+backup = "gemini_flash"
+enabled = true
+auto_failover = true
+[jobs.director.options.gemini_hydrogen]
+label = "Gemini 4 Hydrogen"
+class = "ai:GeminiAI"
+secrets = { api_key = "GEMINI_API_KEY" }
+settings = { base_url = "https://generativelanguage.googleapis.com", model = "gemini-4-hydrogen", usd_per_million_in = 1.50, usd_per_million_out = 7.50, generation = { temperature = 0.9, mediaResolution = "MEDIA_RESOLUTION_LOW" } }
+[jobs.director.options.gemini_carbon]
+label = "Gemini 4 Carbon (best, dearest)"
+class = "ai:GeminiAI"
+secrets = { api_key = "GEMINI_API_KEY" }
+settings = { base_url = "https://generativelanguage.googleapis.com", model = "gemini-4-carbon", usd_per_million_in = 4.00, usd_per_million_out = 20.00, generation = { temperature = 0.9, mediaResolution = "MEDIA_RESOLUTION_LOW" } }
+[jobs.director.options.gemini_flash]
+label = "Gemini Flash"
+class = "ai:GeminiAI"
+secrets = { api_key = "GEMINI_API_KEY" }
+settings = { base_url = "https://generativelanguage.googleapis.com", model = "gemini-3.8-flash", usd_per_million_in = 1.50, usd_per_million_out = 7.50, generation = { temperature = 0.9, mediaResolution = "MEDIA_RESOLUTION_LOW" } }
 
 [jobs.files]
 label = "Files"

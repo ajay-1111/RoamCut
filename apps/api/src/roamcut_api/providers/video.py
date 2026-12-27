@@ -9,7 +9,7 @@ from pathlib import Path
 import httpx
 
 from roamcut_api.providers.ffmpeg import FONT, Ffmpeg
-from roamcut_api.providers.ports import Cut, Settings
+from roamcut_api.providers.ports import Cut, Look, Settings
 from roamcut_api.shared.errors import ProviderRejected
 
 
@@ -26,6 +26,30 @@ class FfmpegVideo(Ffmpeg):
             source = Path(folder) / "in"
             await asyncio.to_thread(source.write_bytes, video)
             return await self._length(source)
+
+    async def look(self, file: bytes, photo: bool) -> Look:
+        """Shrink a photo, or take three frames spread through a clip."""
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder) / "in"
+            await asyncio.to_thread(source.write_bytes, file)
+            seconds = 0.0 if photo else await self._length(source)
+            moments = [0.0] if photo else [seconds * part for part in (0.15, 0.5, 0.85)]
+            frames = []
+            small = "scale=768:768:force_original_aspect_ratio=decrease:force_divisible_by=2"
+            for moment in moments:
+                # fmt: off
+                frame = await self._run(
+                    self._ffmpeg, "-v", "error", "-nostdin", "-protocol_whitelist", "file,pipe",
+                    "-ss", f"{moment:.3f}", "-i", str(source), "-frames:v", "1",
+                    "-vf", small,
+                    "-map_metadata", "-1", "-f", "image2", "-c:v", "mjpeg", "-q:v", "5", "pipe:1",
+                )
+                # fmt: on
+                if frame:
+                    frames.append((round(moment, 1), frame))
+            if not frames:
+                raise ProviderRejected("That file could not be read as a picture")
+            return Look(seconds, tuple(frames))
 
     async def edit(self, video: bytes, cut: Cut) -> bytes:
         """Trim, caption and re-encode, leaving out hidden details such as GPS."""

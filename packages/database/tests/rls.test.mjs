@@ -108,7 +108,7 @@ test('only the intended functions and tables are open to clients', () =>
         and has_function_privilege('authenticated', p.oid, 'execute') order by 1`);
     assert.deepEqual(fns.map((r) => r.proname),
       ['acknowledge_notification', 'answer_application', 'apply_to_deal', 'bill_share',
-        'can_use_location', 'check_second_step', 'claim_pass', 'consume_ai_request', 'create_family_code', 'deliver_deal',
+        'can_use_location', 'check_second_step', 'claim_pass', 'consume_ai_request', 'create_family_code', 'deliver_deal', 'directions_left',
         'drop_push_token', 'executive_days', 'executive_now', 'export_my_data', 'film_allowance', 'find_people',
         'get_employee_pii', 'join_family', 'live_checkins', 'live_offers', 'mark_active',
         'mark_notification_read', 'media_kit', 'my_team', 'open_deals', 'partner_applicants', 'partner_report',
@@ -666,6 +666,46 @@ test('films: limits follow the plan, extras fill in, and a failure costs nothing
     assert.equal((await left()).extra_vlogs, 0);
     await as(U.bob);
     assert.equal((await q('select id from public.films')).length, 0);
+  }));
+
+test('film plans: a monthly allowance, private, and a failure costs nothing', () =>
+  scenario(async ({ as, server, q, denied }) => {
+    const ask = `select public.queue_direction('${U.alice}', '{"kind": "facts"}') as id`;
+    const finish = async (trouble = null) => {
+      const [job] = await q('select * from public.claim_direction()');
+      await q('select public.finish_direction($1, $2, $3)', [job.id, trouble ? null : { title: 'Eye', design: { scenes: [{ key: 'photo/eye.jpg' }] } }, trouble]);
+    };
+    const left = async () => {
+      await as(U.alice);
+      const [row] = await q('select public.directions_left() as n');
+      await server();
+      return row.n;
+    };
+    await as(U.alice);
+    await denied(ask);
+    await denied(`insert into public.directions (owner_id, brief) values ('${U.alice}', '{}')`);
+    await server();
+    await q(ask);
+    await denied(ask, /still writing your last film/);
+    await finish('No pictures.');
+    assert.equal(await left(), 3);
+    for (let i = 0; i < 3; i += 1) { await q(ask); await finish(); }
+    await denied(ask, /used all the films we write/);
+    await as(U.alice);
+    assert.equal((await q('select id from public.directions')).length, 4);
+    await denied('delete from public.directions');
+    assert.equal((await q('select public.export_my_data() as x'))[0].x.directions.length, 4);
+    await as(U.bob);
+    assert.equal((await q('select id from public.directions')).length, 0);
+
+    await server();
+    await q(`insert into public.files (key, owner_id, kind, credit, created_at) values
+      ('photo/eye.jpg', '${U.alice}', 'photo', 'Al, CC BY 2.0', now() - interval '3 days'),
+      ('photo/spare.jpg', '${U.alice}', 'photo', '', now() - interval '3 days'),
+      ('thumbnail/old.jpg', '${U.alice}', 'thumbnail', '', now() - interval '31 days')`);
+    assert.deepEqual((await q('select public.unused_files() as key')).map((r) => r.key).sort(), ['photo/spare.jpg', 'thumbnail/old.jpg']);
+    await q(`update public.profiles set tier = 'STUDIO', plan_started_at = now() where id = '${U.alice}'`);
+    assert.equal(await left(), 27, 'moving up adds the rest of the larger allowance');
   }));
 
 test('allowances refill every month, and clips in a film are kept', () =>
