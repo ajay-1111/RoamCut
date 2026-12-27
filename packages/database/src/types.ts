@@ -967,6 +967,9 @@ export type Database = {
           bio: string | null;
           followers: Json;
           media_kit_public: boolean;
+          youtube_id: string | null;
+          youtube_name: string | null;
+          youtube_at: string | null;
         };
         Insert: {
           id: string;
@@ -987,6 +990,9 @@ export type Database = {
           bio?: string | null;
           followers?: Json;
           media_kit_public?: boolean;
+          youtube_id?: string | null;
+          youtube_name?: string | null;
+          youtube_at?: string | null;
         };
         Update: {
           id?: string;
@@ -1007,6 +1013,9 @@ export type Database = {
           bio?: string | null;
           followers?: Json;
           media_kit_public?: boolean;
+          youtube_id?: string | null;
+          youtube_name?: string | null;
+          youtube_at?: string | null;
         };
         Relationships: [
           { foreignKeyName: 'profiles_guardian_id_fkey'; columns: ["guardian_id"]; isOneToOne: false; referencedRelation: 'profiles'; referencedColumns: ["id"] },
@@ -1353,6 +1362,7 @@ export type Database = {
       apply_to_deal: { Args: { campaign: string; pitch_text: string }; Returns: string };
       bill_share: { Args: { token: string }; Returns: { title: string; owner_name: string; name: string; amount_minor: number; currency: string; paid: boolean }[] };
       can_use_location: { Args: never; Returns: boolean };
+      claim_channels: { Args: { batch: number }; Returns: { id: string; youtube_id: string }[] };
       claim_deliveries: { Args: { batch?: number }; Returns: { id: string; channel: Database['public']['Enums']['notification_channel']; title: string; body: string; email: string; tokens: string[] }[] };
       claim_pass: { Args: { campaign: string }; Returns: string };
       consume_ai_request: { Args: never; Returns: number };
@@ -1371,7 +1381,7 @@ export type Database = {
       live_offers: { Args: { near_lat?: number; near_lng?: number }; Returns: { id: string; kind: Database['public']['Enums']['campaign_kind']; title: string; terms: string; price_minor: number; discount_pct: number; currency: string; left_today: number; business_name: string; spot_id: string; place: string; latitude: number; longitude: number }[] };
       mark_active: { Args: never; Returns: undefined };
       mark_notification_read: { Args: { notification_id: string }; Returns: undefined };
-      media_kit: { Args: { kit_handle: string }; Returns: { display_name: string; handle: string; bio: string; persona: Database['public']['Enums']['vibe_persona']; followers: Json; public_clips: number; deals_done: number }[] };
+      media_kit: { Args: { kit_handle: string }; Returns: { display_name: string; handle: string; bio: string; persona: Database['public']['Enums']['vibe_persona']; followers: Json; public_clips: number; deals_done: number; checked: string[] }[] };
       my_team: { Args: never; Returns: { id: string; full_name: string }[] };
       open_deals: { Args: never; Returns: { id: string; title: string; brief: string; terms: string; budget_minor: number; currency: string; business_name: string; ends_at: string; application_id: string; application_status: Database['public']['Enums']['application_status']; min_followers: number; max_followers: number; fits: boolean }[] };
       partner_applicants: { Args: { partner: string }; Returns: { id: string; campaign_id: string; deal: string; budget_minor: number; currency: string; creator: string; handle: string; bio: string; followers: Json; pitch: string; status: Database['public']['Enums']['application_status']; delivery_url: string; created_at: string }[] };

@@ -44,7 +44,7 @@ function Control({ path, name, value }: { path: string; name: string; value: Jso
   }
   if (value !== null && typeof value === 'object') {
     return (
-      <fieldset className="col-span-full grid gap-3 rounded-lg bg-accent p-5 sm:grid-cols-2">
+      <fieldset className="col-span-full grid gap-3 card rounded-lg p-5 sm:grid-cols-2">
         <legend className="sr-only">{name}</legend>
         <p className="col-span-full font-medium">{name}</p>
         {Object.entries(value).map(([k, v]) => <Control key={k} path={`${path}.${k}`} name={heading(k)} value={v ?? null} />)}

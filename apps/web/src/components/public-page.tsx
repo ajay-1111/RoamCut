@@ -5,7 +5,7 @@ import { Art } from '@/components/art';
 /** The frame for pages that anyone with a link can open. */
 export function PublicPage({ children }: { children: ReactNode }) {
   return (
-    <main className="soft-fill flex min-h-dvh flex-col items-center justify-center gap-5 p-4 sm:p-8">
+    <main className="bg-accent flex min-h-dvh flex-col items-center justify-center gap-5 p-4 sm:p-8">
       <span className="text-xl font-medium tracking-tight">RoamCut</span>
       <article className="w-full max-w-lg animate-rise overflow-hidden rounded-[2rem] bg-card">
         <Art name="river" className="h-40 w-full sm:h-48" />

@@ -7,10 +7,10 @@
 For travellers, and for small, medium and big content creators: find the spot, film it, split the bill.
 
 [![Checks](https://github.com/ajay-1111/RoamCut/actions/workflows/checks.yml/badge.svg?branch=Dev)](https://github.com/ajay-1111/RoamCut/actions/workflows/checks.yml)
-![Next.js 15](https://img.shields.io/badge/Next.js-15-7a3f26)
-![Expo 58](https://img.shields.io/badge/Expo-58-b4532c)
-![FastAPI](https://img.shields.io/badge/FastAPI-Python-e8694a)
-![Supabase](https://img.shields.io/badge/Supabase-Postgres-6b4a36)
+![Next.js 15](https://img.shields.io/badge/Next.js-15-5a392b)
+![Expo 58](https://img.shields.io/badge/Expo-58-b93a32)
+![FastAPI](https://img.shields.io/badge/FastAPI-Python-1f5fbf)
+![Supabase](https://img.shields.io/badge/Supabase-Postgres-2f8fd8)
 
 ![Five phone screens: home, the live map, a pass with its QR code, your studio and splitting a bill](docs/screenshots/phone.png)
 
@@ -26,7 +26,7 @@ For travellers, and for small, medium and big content creators: find the spot, f
 | --- | --- |
 | **Film** | Spot a landmark and get a short script from credited facts, a framing tip and the light right now. Trim, caption and cut on the beat |
 | **Live map** | See clips that vanish after 12 hours and passes from places nearby. Posts start anonymous and 30 minutes late |
-| **Creators** | Keep scripts and clips in a studio, share a media kit, apply for paid deals, and check a contract for costly clauses |
+| **Creators** | Keep scripts and clips in a studio, share a media kit with checked YouTube numbers, apply for paid deals, and check a contract for costly clauses |
 | **Bills** | Scan a receipt, convert the currency, split it, and send each friend a payment link |
 | **Packing** | Photograph clothes and get outfits matched to the forecast |
 | **Family** | Link a child, choose what they can use, and see what they see |
@@ -35,7 +35,7 @@ For travellers, and for small, medium and big content creators: find the spot, f
 
 | Area | What you can do |
 | --- | --- |
-| **Executive** | Income, users, AI spend, approvals, roles, prices, settings, audit log, CSV download |
+| **Executive** | Income, users, AI spend and margin, approvals, roles, prices, settings, audit log, CSV download |
 | **Support** | A queue sorted by urgency, private notes, and updates people confirm they have read |
 | **HR and payroll** | Hours, overtime, pay runs that a person checks before issue, and payslip PDFs |
 | **Partners** | Passes and creator briefs, door scanning, results from map to door, and creator payments |
@@ -66,7 +66,7 @@ flowchart LR
 | `apps/mobile` | Phone app |
 | `apps/web` | Console |
 | `apps/api` | Python backend |
-| `packages/shared` | `SharedTools`, the colours and the animated drawings, used by both apps |
+| `packages/shared` | `SharedTools`, the colours, icons and animated drawings, used by both apps |
 | `packages/database` | Migrations, access tests, generated types and the demo |
 
 ## Changing a provider
@@ -221,6 +221,8 @@ merges only when all checks pass. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 **Providers**
 
+- Get a YouTube Data API key for checked subscriber counts. Instagram and TikTok need their own
+  approval first, so creators type those numbers in and the page says so.
 - Move Open-Meteo to its commercial address; the free one is for non-commercial use.
 - Replace the sender address `hello@example.com`, and add an Expo project ID for push messages.
 - Confirm that Google's terms allow each use of Places data. RoamCut stores only place IDs and

@@ -32,7 +32,7 @@ export default async function AccountPage() {
       <Heading title="Account" art="shield" />
       <Messages />
       <div className="grid items-start gap-5 xl:grid-cols-2">
-        <section className="soft-fill animate-rise rounded-lg p-6 sm:p-8">
+        <section className="card animate-rise rounded-lg p-6 sm:p-8">
           <h2 className="text-2xl">Your plan <Tag strong>{plan}</Tag></h2>
           <p className="mt-2 text-muted-foreground">{`${String(setting(live ? 'ai.paid_daily_requests' : 'ai.free_tier_daily_requests') ?? '')} AI requests a day${live && profile.tier_expires_at ? `, until ${day(profile.tier_expires_at)}` : ''}. Everything else in RoamCut is free.`}</p>
           {!live && prices && (

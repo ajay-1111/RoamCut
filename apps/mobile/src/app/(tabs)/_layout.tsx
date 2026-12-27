@@ -27,13 +27,13 @@ export default function TabsLayout() {
           headerShown: false,
           animation: 'shift',
           title: tab.title,
-          tabBarActiveTintColor: palette.clay,
+          tabBarActiveTintColor: palette.ink,
           tabBarInactiveTintColor: palette.muted,
           tabBarLabelStyle: { fontFamily: font.medium, fontSize: 12, lineHeight: 17 },
           tabBarStyle: { backgroundColor: palette.white, borderTopColor: palette.line, height: 74 + bottom, paddingBottom: 8 + bottom, paddingTop: 7 },
           tabBarIcon: ({ focused }) => (route.name === 'camera'
             ? <LinearGradient colors={palette.accent} locations={palette.accentStops} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0.4 }} style={styles.film}><Icon name="camera" color={palette.white} size={22} /></LinearGradient>
-            : <Icon name={tab.icon} color={focused ? palette.clay : palette.muted} fill={focused ? palette.honey : 'none'} />),
+            : <Icon name={tab.icon} color={palette.outline} lively={focused} />),
         };
       }}
     >

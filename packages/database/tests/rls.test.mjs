@@ -707,6 +707,26 @@ test('a media kit is public only for adults who switched it on', () =>
     assert.equal((await q(`select * from public.media_kit('teen_films')`)).length, 0);
   }));
 
+test('a checked follower count cannot be typed over, and is refreshed daily', () =>
+  scenario(async ({ as, server, q, denied }) => {
+    await as(U.alice);
+    await denied(`update public.profiles set youtube_id = 'UC1' where id = '${U.alice}'`);
+    await denied('select * from public.claim_channels(5)');
+    await server();
+    await q(`update public.profiles set handle = 'alice_films', media_kit_public = true, youtube_id = 'UC1',
+             youtube_at = now(), followers = '{"youtube": 1300}' where id = '${U.alice}'`);
+    await as(U.alice);
+    await q(`update public.profiles set followers = '{"youtube": 9000000, "tiktok": 50}' where id = '${U.alice}'`);
+    await as(null);
+    const [kit] = await q(`select followers, checked from public.media_kit('alice_films')`);
+    assert.deepEqual([kit.followers, kit.checked], [{ youtube: 1300, tiktok: 50 }, ['youtube']]);
+    await server();
+    assert.equal((await q('select * from public.claim_channels(5)')).length, 0);
+    await q(`update public.profiles set youtube_at = now() - interval '2 days' where id = '${U.alice}'`);
+    assert.equal((await q('select * from public.claim_channels(5)')).length, 1);
+    assert.equal((await q('select * from public.claim_channels(5)')).length, 0, 'claimed once');
+  }));
+
 test('late incidents and high AI spend raise one alert each', () =>
   scenario(async ({ as, server, q }) => {
     await as(U.alice);

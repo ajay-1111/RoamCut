@@ -103,6 +103,11 @@ class Registry:
         found = self._base[job].options[option]
         return not self._missing(found)
 
+    def is_ready(self, job: str) -> bool:
+        """Say whether a job is switched on and its provider has its keys."""
+        found = self.jobs[job]
+        return found.enabled and self.has_keys(job, found.active)
+
     def build(self, job: str, option: str) -> Any:
         """Create one provider with its own secrets and settings."""
         found = self._base[job].options.get(option)

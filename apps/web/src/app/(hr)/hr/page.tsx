@@ -51,7 +51,7 @@ async function PayRun({ staff, open }: { staff: Tables<'employees'>[]; open?: st
   const chosen = drafts.find((s) => s.id === open);
   return (
     <>
-      <ActionForm action={draftRun} className="mb-8 grid items-end gap-3 rounded-lg bg-accent p-5 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_1fr_auto]">
+      <ActionForm action={draftRun} className="mb-8 grid items-end gap-3 card rounded-lg p-5 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_1fr_auto]">
         <Labelled label="From"><Input type="date" name="period_start" defaultValue={dates.start} required /></Labelled>
         <Labelled label="To"><Input type="date" name="period_end" defaultValue={dates.end} required /></Labelled>
         <Labelled label="Pay day"><Input type="date" name="pay_date" defaultValue={dates.today} required /></Labelled>
@@ -95,7 +95,7 @@ const PARTS = [['base_pay', 'Basic pay'], ['overtime', 'Overtime'], ['bonus', 'B
 function DraftForm({ slip, name }: { slip: Tables<'payslips'>; name: string }) {
   const notes = ((slip.calculation as { notes?: string[] })?.notes ?? []);
   return (
-    <section className="mt-5 animate-rise rounded-lg bg-accent p-5 sm:p-7">
+    <section className="mt-5 animate-rise card rounded-lg p-5 sm:p-7">
       <h3 className="text-xl font-medium">{name}</h3>
       {notes.length > 0 && <ul className="mt-2 list-disc pl-5 text-muted-foreground">{notes.map((n) => <li key={n}>{n}</li>)}</ul>}
       <ActionForm key={`${slip.id}${slip.updated_at}`} action={saveDraft} className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -148,7 +148,7 @@ function Employees({ staff, open }: { staff: Tables<'employees'>[]; open?: strin
           {e.id === open && (
             <div className="mt-5 animate-rise">
               <EmployeeForm staff={staff} employee={e} />
-              <ActionForm action={saveBank} clear className="mt-6 grid items-end gap-3 rounded-lg bg-accent p-5 sm:grid-cols-2 xl:grid-cols-4">
+              <ActionForm action={saveBank} clear className="mt-6 grid items-end gap-3 card rounded-lg p-5 sm:grid-cols-2 xl:grid-cols-4">
                 <input type="hidden" name="record" value={e.id} />
                 <p className="col-span-full"><b className="font-semibold">Bank and National Insurance.</b> Encrypted when saved, and every change is logged. Leave this alone to keep what is there.</p>
                 <Labelled label="National Insurance number"><Input name="national_id" autoComplete="off" required /></Labelled>

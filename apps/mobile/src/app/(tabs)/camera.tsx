@@ -135,7 +135,7 @@ const styles = StyleSheet.create({
   sheet: { backgroundColor: palette.white, borderTopLeftRadius: 32, borderTopRightRadius: 32, gap: 16, padding: 22, paddingBottom: 34 },
   controls: { alignItems: 'center', flexDirection: 'row', gap: 12, justifyContent: 'space-between' },
   side: { flex: 1 },
-  shutter: { alignItems: 'center', borderColor: palette.clay, borderRadius: 38, borderWidth: 4, height: 76, justifyContent: 'center', width: 76 },
-  start: { backgroundColor: palette.coral, borderRadius: 28, height: 56, width: 56 },
-  stop: { backgroundColor: palette.coral, borderRadius: 8, height: 30, width: 30 },
+  shutter: { alignItems: 'center', borderColor: palette.red, borderRadius: 38, borderWidth: 4, height: 76, justifyContent: 'center', width: 76 },
+  start: { backgroundColor: palette.red, borderRadius: 28, height: 56, width: 56 },
+  stop: { backgroundColor: palette.red, borderRadius: 8, height: 30, width: 30 },
 });

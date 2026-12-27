@@ -1,5 +1,6 @@
 // RoamCut. Author: Ajay Reddy Gopu
 import { art, gradients, type ArtName, type Layer } from '@roamcut/shared';
+import { useId } from 'react';
 import { cn } from '@/lib/utils';
 
 const MOVES: Record<Layer['motion'], string | undefined> = {
@@ -10,12 +11,13 @@ const MOVES: Record<Layer['motion'], string | undefined> = {
 /** One of the shared drawings. The global reduced-motion rule makes it stand still. */
 export function Art({ name, className, hidden }: { name: ArtName; className?: string; hidden?: boolean }) {
   const { label, layers, wide } = art[name];
-  const fill = (value?: string) => (!value ? 'none' : value in gradients ? `url(#${name}-${value})` : value);
+  const id = useId();
+  const fill = (value?: string) => (!value ? 'none' : value in gradients ? `url(#${id}-${value})` : value);
   return (
     <svg viewBox="0 0 320 200" preserveAspectRatio={wide ? 'xMidYMid slice' : 'xMidYMid meet'} className={cn('block', className)} {...(hidden ? { 'aria-hidden': true } : { role: 'img', 'aria-label': label })}>
       <defs>
         {Object.entries(gradients).map(([key, colors]) => (
-          <linearGradient key={key} id={`${name}-${key}`} x1="0" y1="0" x2={key === 'sky' || key === 'water' ? '0' : '1'} y2="1">
+          <linearGradient key={key} id={`${id}-${key}`} x1="0" y1="0" x2={key === 'sky' || key === 'water' ? '0' : '1'} y2="1">
             {colors.map((color, i) => <stop key={color} offset={i / (colors.length - 1)} stopColor={color} />)}
           </linearGradient>
         ))}

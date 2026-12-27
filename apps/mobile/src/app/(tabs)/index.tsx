@@ -1,13 +1,12 @@
 // RoamCut. Author: Ajay Reddy Gopu
 import type { Tables } from '@roamcut/database';
-import { palette, tones } from '@roamcut/shared';
-import { LinearGradient } from 'expo-linear-gradient';
+import { palette } from '@roamcut/shared';
 import { router, useFocusEffect, type Href } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Icon, TONE, type IconName } from '@/components/icon';
+import { Icon, type IconName } from '@/components/icon';
 import { Art } from '@/components/art';
-import { Body, IconTile, Panel, Pill, Rise, Screen, Title, Touch } from '@/components/ui';
+import { Body, card as cardLook, Panel, Pill, Rise, Screen, Title, Touch } from '@/components/ui';
 import { useSession } from '@/lib/session';
 import { useSettings, type Settings } from '@/lib/settings';
 import { supabase } from '@/lib/supabase';
@@ -50,7 +49,7 @@ export default function Home() {
           <View style={styles.top}>
             <Title small>RoamCut</Title>
             <Touch accessibilityLabel={news.length ? `Inbox, ${news.length} new` : 'Inbox'} onPress={() => router.push('/inbox')}>
-              <View style={styles.bell}><Icon name="inbox" />{news.length > 0 && <View style={styles.dot} />}</View>
+              <View style={styles.bell}><Icon name="inbox" size={26} lively />{news.length > 0 && <View style={styles.dot} />}</View>
             </Touch>
           </View>
           <Title>{creator ? `What are we making${name ? `, ${name}` : ''}?` : `Where to${name ? `, ${name}` : ' today'}?`}</Title>
@@ -62,7 +61,7 @@ export default function Home() {
         <Rise order={1}>
           <Touch onPress={() => router.push('/inbox')}><View style={styles.news}>
             <View style={styles.grow}><Title small>{news[0].title}</Title><Body>{news[0].body}</Body></View>
-            <Icon name="next" size={18} color={palette.clay} />
+            <Icon name="next" size={18} color={palette.outline} />
           </View></Touch>
         </Rise>
       )}
@@ -77,11 +76,11 @@ export default function Home() {
       <View style={styles.grid}>
         {cards.map((card, i) => (
           <Rise key={card.name} order={i + 2} style={styles.card}>
-            <Touch accessibilityLabel={card.name} onPress={() => router.push(card.to)} style={{ flex: 1 }}><LinearGradient colors={tones[TONE[card.icon] ?? 'honey'].soft} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.inside}>
-              <IconTile name={card.icon} />
+            <Touch accessibilityLabel={card.name} onPress={() => router.push(card.to)} style={{ flex: 1 }}><View style={styles.inside}>
+              <Icon name={card.icon} size={36} lively />
               <Title small>{card.name}</Title>
               <Body>{card.about}</Body>
-            </LinearGradient></Touch>
+            </View></Touch>
           </Rise>
         ))}
       </View>
@@ -91,12 +90,12 @@ export default function Home() {
 
 const styles = StyleSheet.create({
   top: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' },
-  bell: { alignItems: 'center', backgroundColor: palette.white, borderRadius: 24, height: 46, justifyContent: 'center', width: 46 },
-  dot: { backgroundColor: palette.coral, borderColor: palette.white, borderRadius: 8, borderWidth: 2, height: 14, position: 'absolute', right: 9, top: 9, width: 14 },
-  news: { alignItems: 'center', borderColor: palette.apricot, borderRadius: 24, borderWidth: 2, flexDirection: 'row', gap: 12, padding: 18 },
+  bell: { alignItems: 'center', backgroundColor: palette.white, borderColor: palette.line, borderWidth: 1, borderRadius: 24, height: 46, justifyContent: 'center', width: 46 },
+  dot: { backgroundColor: palette.red, borderColor: palette.white, borderRadius: 8, borderWidth: 2, height: 14, position: 'absolute', right: 9, top: 9, width: 14 },
+  news: { ...cardLook, alignItems: 'center', flexDirection: 'row', gap: 12, padding: 18 },
   grow: { flex: 1, gap: 2 },
-  quiz: { backgroundColor: palette.cream, borderRadius: 24, gap: 10, padding: 20 },
+  quiz: { ...cardLook, gap: 10, padding: 20 },
   grid: { flexDirection: 'row', flexGrow: 1, flexWrap: 'wrap', gap: 12 },
   card: { flexBasis: '45%', flexGrow: 1 },
-  inside: { borderRadius: 26, flexGrow: 1, gap: 5, padding: 18 },
+  inside: { ...cardLook, flexGrow: 1, gap: 7, padding: 18 },
 });

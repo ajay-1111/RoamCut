@@ -31,7 +31,7 @@ export default async function WorkPage() {
       <Heading title="My work" art="clapper" />
       <Messages />
       <div className="grid items-start gap-8 xl:grid-cols-2">
-        <section className="soft-fill animate-rise rounded-lg p-6">
+        <section className="card animate-rise rounded-lg p-6">
           <h2 className="text-2xl">{open ? 'You are clocked in' : 'Ready to start?'}</h2>
           <p className="mt-1 text-muted-foreground">{open ? `Since ${moment(open.started_at)}` : 'Your hours start when you press the button.'}</p>
           <ActionForm action={clock} className="mt-5 flex flex-wrap items-end gap-3">

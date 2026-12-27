@@ -5,6 +5,7 @@ import { PublicPage } from '@/components/public-page';
 import { say } from '@/lib/format';
 import { createClient } from '@/lib/supabase/server';
 
+const NETWORKS: Record<string, string> = { instagram: 'Instagram', tiktok: 'TikTok', youtube: 'YouTube' };
 type Props = { params: Promise<{ handle: string }> };
 
 /** Reads a media kit, which exists only while its owner keeps it public. */
@@ -30,11 +31,11 @@ export default async function KitPage({ params }: Props) {
       <h1 className="text-4xl">{creator.display_name ?? creator.handle}</h1>
       {creator.bio && <p className="text-lg text-muted-foreground">{creator.bio}</p>}
       <dl className="grid grid-cols-2 gap-3">
-        {[...followers.map(([name, count]) => [say(name), count] as const), ['Clips on RoamCut', creator.public_clips] as const, ['Brand deals done', creator.deals_done] as const].map(([name, value]) => (
-          <div key={name} className="rounded-3xl bg-accent p-4"><dt className="text-[15px]">{name.replace('Tiktok', 'TikTok').replace('Youtube', 'YouTube')}</dt><dd className="text-3xl font-medium tracking-tight">{Number(value).toLocaleString('en-GB')}</dd></div>
+        {[...followers.map(([name, count]) => [`${NETWORKS[name] ?? say(name)}${creator.checked.includes(name) ? ', checked' : ''}`, count] as const), ['Clips on RoamCut', creator.public_clips] as const, ['Brand deals done', creator.deals_done] as const].map(([name, value]) => (
+          <div key={name} className="card rounded-3xl p-4"><dt className="text-[15px]">{name}</dt><dd className="text-3xl font-medium tracking-tight">{Number(value).toLocaleString('en-GB')}</dd></div>
         ))}
       </dl>
-      {followers.length > 0 && <p className="text-muted-foreground">Follower numbers are the creator&apos;s own. Clips and deals are counted by RoamCut.</p>}
+      {followers.length > 0 && <p className="text-muted-foreground">{`${creator.checked.length ? 'RoamCut checks the YouTube count every day. Other follower' : 'Follower'} numbers are the creator's own. Clips and deals are counted by RoamCut.`}</p>}
     </PublicPage>
   );
 }

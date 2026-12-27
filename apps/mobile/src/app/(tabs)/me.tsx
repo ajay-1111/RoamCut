@@ -1,10 +1,9 @@
 // RoamCut. Author: Ajay Reddy Gopu
-import { palette, tones } from '@roamcut/shared';
-import { LinearGradient } from 'expo-linear-gradient';
+import { palette } from '@roamcut/shared';
 import { router } from 'expo-router';
 import { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { Body, font, Panel, Pill, Rise, Row, Screen, Tag, Title } from '@/components/ui';
+import { Body, font, Panel, Pill, Rise, Row, Screen, Tag, Title, Initial } from '@/components/ui';
 import { planOf } from '@/lib/plan';
 import { signOut, turnOnAlerts } from '@/lib/push';
 import { useSession } from '@/lib/session';
@@ -21,7 +20,7 @@ export default function Me() {
     <Screen>
       <Rise>
         <Panel style={styles.card}>
-          <LinearGradient colors={tones.coral.bold} style={styles.badge}><Text style={styles.initial}>{name[0]?.toUpperCase()}</Text></LinearGradient>
+          <Initial name={name} size={64} />
           <View style={styles.words}><Title>{name}</Title>{!!profile?.bio && <Body>{profile.bio}</Body>}</View>
           <Tag text={planOf(profile)} />
         </Panel>
@@ -44,7 +43,5 @@ export default function Me() {
 
 const styles = StyleSheet.create({
   card: { alignItems: 'center', flexDirection: 'row', gap: 14 },
-  badge: { alignItems: 'center', borderRadius: 32, height: 64, justifyContent: 'center', width: 64 },
-  initial: { color: palette.ink, fontFamily: font.semibold, fontSize: 26 },
   words: { flex: 1, minWidth: 0 },
 });

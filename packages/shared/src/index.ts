@@ -2,3 +2,4 @@
 export { art, gradients, type ArtName, type Layer, type Motion } from './art.ts';
 export { palette, tones, type Tone } from './palette.ts';
 export { SharedTools } from './tools.ts';
+export { icons, iconTones, type IconName } from './icons.ts';

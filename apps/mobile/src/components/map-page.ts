@@ -56,8 +56,8 @@ export function mapPage({ style, center }: Pick<MapProps, 'style' | 'center'>): 
   return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <link rel="stylesheet" href="${CDN}.css" integrity="sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK" crossorigin="anonymous">
 <style>html,body,#map{height:100%;margin:0;background:#f5f3ef}
-.pin{border:3px solid ${palette.white};border-radius:99px;background:linear-gradient(120deg,#ffb877,${palette.apricot});color:${palette.ink};box-shadow:0 3px 10px rgba(46,31,24,.28);transition:scale .25s cubic-bezier(.2,1.4,.4,1);font:600 14px system-ui,sans-serif;padding:9px 15px;max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;animation:pop .45s cubic-bezier(.2,1.4,.4,1) backwards}
-.pin.strong{background:linear-gradient(120deg,${palette.clay},#c75a33);color:${palette.white}}.pin:active{scale:.94}.pin.on{scale:1.12;z-index:2}
+.pin{border:3px solid ${palette.white};border-radius:99px;background:linear-gradient(120deg,#17479e,#2a78c8);color:${palette.white};box-shadow:0 3px 10px rgba(46,31,24,.28);transition:scale .25s cubic-bezier(.2,1.4,.4,1);font:600 14px system-ui,sans-serif;padding:9px 15px;max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;animation:pop .45s cubic-bezier(.2,1.4,.4,1) backwards}
+.pin.strong{background:linear-gradient(120deg,#a92b2c,#cf433b);color:${palette.white}}.pin:active{scale:.94}.pin.on{scale:1.12;z-index:2}
 @keyframes pop{from{opacity:0;scale:.4}}@media(prefers-reduced-motion:reduce){.pin{animation:none}}
 #off{display:none;position:absolute;inset:0;place-content:center;text-align:center;padding:24px;color:${palette.ink};font:500 16px system-ui,sans-serif}
 .maplibregl-ctrl-bottom-right{bottom:auto;top:128px}.maplibregl-ctrl-attrib{font-size:10px}</style></head><body><div id="map"></div><div id="off">The map cannot draw here. Pick a place from the list below.</div>
