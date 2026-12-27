@@ -3,12 +3,13 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { signOut } from '@/app/actions';
 import { Button } from '@/components/ui/button';
-import { portalsFor, requirePortal } from '@/lib/auth';
+import { menuFor, requirePortal, requireProfile } from '@/lib/auth';
 import { cn } from '@/lib/utils';
 
 /** Page frame: a side menu on wide screens that becomes a scrolling top bar on small ones. */
 export async function PortalShell({ href, children }: { href: string; children: ReactNode }) {
-  const profile = await requirePortal(href);
+  const profile = href === '/work' || href === '/account' ? await requireProfile() : await requirePortal(href);
+  const menu = await menuFor(profile);
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[248px_minmax(0,1fr)]">
       <header className="soft-fill flex flex-col gap-3 px-4 py-4 lg:sticky lg:top-0 lg:h-dvh lg:gap-6 lg:px-4 lg:py-7">
@@ -19,14 +20,14 @@ export async function PortalShell({ href, children }: { href: string; children: 
           </form>
         </div>
         <nav aria-label="Portals" className="-mx-4 flex gap-1.5 overflow-x-auto px-4 lg:mx-0 lg:flex-col lg:px-0">
-          {portalsFor(profile.role).map((portal) => (
+          {menu.map((portal) => (
             <Link
               key={portal.href}
               href={portal.href}
               aria-current={portal.href === href ? 'page' : undefined}
               className={cn(
                 'flex h-12 shrink-0 items-center rounded-full px-5 font-medium transition hover:bg-card/60 active:scale-95',
-                portal.href === href && 'bg-card text-primary hover:bg-card',
+                portal.href === href && 'bg-card text-primary shadow-[0_6px_18px_-10px_rgb(180_83_44/0.6)] hover:bg-card',
               )}
             >
               {portal.label}

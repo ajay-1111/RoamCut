@@ -3,6 +3,7 @@ import type { Tables } from '@roamcut/database';
 import { palette } from '@roamcut/shared';
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { Art } from '@/components/art';
 import { Body, font, Notice, Panel, Pill, Rise, Screen, Title, Toggle } from '@/components/ui';
 import { useSession } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
@@ -52,7 +53,8 @@ export default function Family() {
   }
 
   return (
-    <Screen title={isChild ? 'What your family can see' : 'Family'}>
+    <Screen back title={isChild ? 'What your family can see' : 'Family'}>
+      <Rise><Art name="shield" height={150} /></Rise>
       <Rise>
         <Panel>
           <Body style={{ color: palette.ink }}>
@@ -83,7 +85,6 @@ export default function Family() {
           <Panel><Body>Read this code to your child. It lasts 15 minutes.</Body><Text selectable style={styles.code}>{code}</Text></Panel>
         )}
         {!isChild && <Pill kind="main" label={code ? 'Make a new code' : 'Add a child'} onPress={addChild} />}
-        <Pill label="Sign out" onPress={() => void supabase.auth.signOut()} />
       </Rise>
     </Screen>
   );

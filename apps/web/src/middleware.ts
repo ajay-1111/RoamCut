@@ -3,6 +3,9 @@ import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 import { supabaseEnv } from '@/lib/env';
 
+// Pages that work without signing in: a friend paying a bill, or a brand reading a media kit.
+const OPEN = ['/login', '/pay', '/c', '/done'];
+
 /** Keeps the session fresh and sends signed-out visitors to the login page. */
 export async function middleware(request: NextRequest) {
   const { url, anonKey } = supabaseEnv();
@@ -19,7 +22,7 @@ export async function middleware(request: NextRequest) {
   });
   const { data } = await supabase.auth.getUser();
 
-  if (!data.user && request.nextUrl.pathname !== '/login') {
+  if (!data.user && !OPEN.some((path) => request.nextUrl.pathname === path || request.nextUrl.pathname.startsWith(`${path}/`))) {
     const redirect = NextResponse.redirect(new URL('/login', request.url));
     response.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie));
     return redirect;

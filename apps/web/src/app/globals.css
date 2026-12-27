@@ -2,7 +2,7 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/instrument-sans';
 
-/* Mocha, vanilla and white only. Keep in step with packages/shared/src/palette.ts. */
+/* Mocha and vanilla, warmed by honey, apricot, coral and blush. Keep in step with packages/shared/src/palette.ts. */
 :root {
   color-scheme: light;
   --radius: 1.5rem;
@@ -10,12 +10,13 @@
   --foreground: #2e1f18;
   --card: #ffffff;
   --muted-foreground: #57483f;
-  --border: #e6dccf;
+  --border: #eedfce;
   --input: #8a7a6d;
-  --primary: #6b4a36;
+  --primary: #b4532c;
   --primary-foreground: #ffffff;
-  --accent: #f7f1e9;
-  --glow: #e6cfae;
+  --accent: #fdf4e9;
+  --glow: #f58f4c;
+  --chosen: #6b4a36;
 }
 
 @theme inline {
@@ -30,6 +31,7 @@
   --color-primary-foreground: var(--primary-foreground);
   --color-accent: var(--accent);
   --color-glow: var(--glow);
+  --color-chosen: var(--chosen);
   --color-ring: var(--foreground);
   --radius-lg: var(--radius);
   --animate-rise: rise 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
@@ -51,14 +53,34 @@
 @layer components {
   /* The main button. White text stays on the dark part; vanilla is the glow at the end. */
   .accent-fill {
-    background: linear-gradient(100deg, #3a271d 0%, #6b4a36 45%, #8a6446 86%, #e6cfae 100%) 0 0 / 135% 100%;
+    background: linear-gradient(100deg, #7a3f26 0%, #b4532c 60%, #bf552b 86%, #f58f4c 100%) 0 0 / 130% 100%;
     transition: background-position 0.5s ease, transform 0.18s ease;
   }
   .accent-fill:hover {
     background-position: 100% 0;
   }
   .soft-fill {
-    background: linear-gradient(135deg, #fbf5ec 0%, #f0dfc8 100%);
+    background: linear-gradient(135deg, #fff6e6 0%, #ffe2c2 55%, #fbd0bd 100%);
+  }
+  .tone-honey {
+    background: linear-gradient(135deg, #fff8e3, #ffe3a8);
+  }
+  .tone-apricot {
+    background: linear-gradient(135deg, #fff1e4, #ffd0aa);
+  }
+  .tone-coral {
+    background: linear-gradient(135deg, #fff0ea, #fbc9b8);
+  }
+  .tone-caramel {
+    background: linear-gradient(135deg, #fbf1e6, #ecccab);
+  }
+  /* Cards and rows lift a little under the pointer. */
+  .lift {
+    transition: transform 0.35s cubic-bezier(0.2, 1.2, 0.3, 1), box-shadow 0.35s ease;
+  }
+  .lift:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 12px 28px -14px rgb(180 83 44 / 0.45);
   }
 }
 
@@ -73,10 +95,55 @@
     transform: rotate(360deg);
   }
 }
-@keyframes drift {
-  to {
-    transform: translateX(12px);
+@keyframes float {
+  from {
+    transform: translateY(-5px);
   }
+  to {
+    transform: translateY(5px);
+  }
+}
+@keyframes sway {
+  from {
+    transform: rotate(-4deg);
+  }
+  to {
+    transform: rotate(4deg);
+  }
+}
+@keyframes drift {
+  from {
+    transform: translateX(-9px);
+  }
+  to {
+    transform: translateX(9px);
+  }
+}
+@keyframes pulse-soft {
+  from {
+    transform: scale(0.97);
+  }
+  to {
+    transform: scale(1.04);
+  }
+}
+@keyframes twinkle {
+  from {
+    opacity: 0.25;
+  }
+}
+@keyframes drop {
+  from {
+    opacity: 0;
+    transform: translateY(-70px);
+  }
+  60% {
+    transform: translateY(8px);
+  }
+}
+/* Pages fade into each other where the browser can do it. */
+@view-transition {
+  navigation: auto;
 }
 
 @media (prefers-reduced-motion: reduce) {

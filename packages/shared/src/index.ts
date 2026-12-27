@@ -1,3 +1,4 @@
 // RoamCut. Author: Ajay Reddy Gopu
-export { palette } from './palette.ts';
+export { art, gradients, type ArtName, type Layer, type Motion } from './art.ts';
+export { palette, tones, type Tone } from './palette.ts';
 export { SharedTools } from './tools.ts';

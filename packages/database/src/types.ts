@@ -5,6 +5,58 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 export type Database = {
   public: {
     Tables: {
+      activity_days: {
+        Row: {
+          user_id: string;
+          day: string;
+        };
+        Insert: {
+          user_id: string;
+          day?: string;
+        };
+        Update: {
+          user_id?: string;
+          day?: string;
+        };
+        Relationships: [
+          { foreignKeyName: 'activity_days_user_id_fkey'; columns: ["user_id"]; isOneToOne: false; referencedRelation: 'profiles'; referencedColumns: ["id"] },
+        ];
+      };
+      ai_calls: {
+        Row: {
+          id: number;
+          user_id: string | null;
+          kind: string;
+          model: string;
+          input_tokens: number;
+          output_tokens: number;
+          cost_micros: number;
+          created_at: string;
+        };
+        Insert: {
+          id?: never;
+          user_id?: string | null;
+          kind: string;
+          model: string;
+          input_tokens?: number;
+          output_tokens?: number;
+          cost_micros?: number;
+          created_at?: string;
+        };
+        Update: {
+          id?: never;
+          user_id?: string | null;
+          kind?: string;
+          model?: string;
+          input_tokens?: number;
+          output_tokens?: number;
+          cost_micros?: number;
+          created_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: 'ai_calls_user_id_fkey'; columns: ["user_id"]; isOneToOne: false; referencedRelation: 'profiles'; referencedColumns: ["id"] },
+        ];
+      };
       ai_usage: {
         Row: {
           user_id: string;
@@ -78,6 +130,8 @@ export type Database = {
           ends_at: string | null;
           created_at: string;
           updated_at: string;
+          min_followers: number | null;
+          max_followers: number | null;
         };
         Insert: {
           id?: string;
@@ -97,6 +151,8 @@ export type Database = {
           ends_at?: string | null;
           created_at?: string;
           updated_at?: string;
+          min_followers?: number | null;
+          max_followers?: number | null;
         };
         Update: {
           id?: string;
@@ -116,6 +172,8 @@ export type Database = {
           ends_at?: string | null;
           created_at?: string;
           updated_at?: string;
+          min_followers?: number | null;
+          max_followers?: number | null;
         };
         Relationships: [
           { foreignKeyName: 'b2b_campaigns_partner_id_fkey'; columns: ["partner_id"]; isOneToOne: false; referencedRelation: 'b2b_partners'; referencedColumns: ["id"] },
@@ -184,6 +242,69 @@ export type Database = {
           { foreignKeyName: 'b2b_venues_spot_id_fkey'; columns: ["spot_id"]; isOneToOne: false; referencedRelation: 'spots'; referencedColumns: ["id"] },
         ];
       };
+      blocks: {
+        Row: {
+          user_id: string;
+          blocked_id: string;
+        };
+        Insert: {
+          user_id: string;
+          blocked_id: string;
+        };
+        Update: {
+          user_id?: string;
+          blocked_id?: string;
+        };
+        Relationships: [
+          { foreignKeyName: 'blocks_blocked_id_fkey'; columns: ["blocked_id"]; isOneToOne: false; referencedRelation: 'profiles'; referencedColumns: ["id"] },
+          { foreignKeyName: 'blocks_user_id_fkey'; columns: ["user_id"]; isOneToOne: false; referencedRelation: 'profiles'; referencedColumns: ["id"] },
+        ];
+      };
+      campaign_views: {
+        Row: {
+          campaign_id: string;
+          user_id: string;
+          day: string;
+          opened: boolean;
+        };
+        Insert: {
+          campaign_id: string;
+          user_id: string;
+          day?: string;
+          opened?: boolean;
+        };
+        Update: {
+          campaign_id?: string;
+          user_id?: string;
+          day?: string;
+          opened?: boolean;
+        };
+        Relationships: [
+          { foreignKeyName: 'campaign_views_campaign_id_fkey'; columns: ["campaign_id"]; isOneToOne: false; referencedRelation: 'b2b_campaigns'; referencedColumns: ["id"] },
+          { foreignKeyName: 'campaign_views_user_id_fkey'; columns: ["user_id"]; isOneToOne: false; referencedRelation: 'profiles'; referencedColumns: ["id"] },
+        ];
+      };
+      checkin_reports: {
+        Row: {
+          checkin_id: string;
+          user_id: string;
+          created_at: string;
+        };
+        Insert: {
+          checkin_id: string;
+          user_id: string;
+          created_at?: string;
+        };
+        Update: {
+          checkin_id?: string;
+          user_id?: string;
+          created_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: 'checkin_reports_checkin_id_fkey'; columns: ["checkin_id"]; isOneToOne: false; referencedRelation: 'vibe_checkins'; referencedColumns: ["id"] },
+          { foreignKeyName: 'checkin_reports_user_id_fkey'; columns: ["user_id"]; isOneToOne: false; referencedRelation: 'profiles'; referencedColumns: ["id"] },
+        ];
+      };
       content_items: {
         Row: {
           id: string;
@@ -198,6 +319,7 @@ export type Database = {
           visibility: Database['public']['Enums']['content_visibility'];
           created_at: string;
           updated_at: string;
+          topic: string | null;
         };
         Insert: {
           id?: string;
@@ -212,6 +334,7 @@ export type Database = {
           visibility?: Database['public']['Enums']['content_visibility'];
           created_at?: string;
           updated_at?: string;
+          topic?: string | null;
         };
         Update: {
           id?: string;
@@ -226,10 +349,47 @@ export type Database = {
           visibility?: Database['public']['Enums']['content_visibility'];
           created_at?: string;
           updated_at?: string;
+          topic?: string | null;
         };
         Relationships: [
           { foreignKeyName: 'content_items_author_id_fkey'; columns: ["author_id"]; isOneToOne: false; referencedRelation: 'profiles'; referencedColumns: ["id"] },
           { foreignKeyName: 'content_items_spot_id_fkey'; columns: ["spot_id"]; isOneToOne: false; referencedRelation: 'spots'; referencedColumns: ["id"] },
+        ];
+      };
+      deal_applications: {
+        Row: {
+          id: string;
+          campaign_id: string;
+          creator_id: string;
+          pitch: string;
+          status: Database['public']['Enums']['application_status'];
+          delivery_url: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          campaign_id: string;
+          creator_id: string;
+          pitch: string;
+          status?: Database['public']['Enums']['application_status'];
+          delivery_url?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          campaign_id?: string;
+          creator_id?: string;
+          pitch?: string;
+          status?: Database['public']['Enums']['application_status'];
+          delivery_url?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: 'deal_applications_campaign_id_fkey'; columns: ["campaign_id"]; isOneToOne: false; referencedRelation: 'b2b_campaigns'; referencedColumns: ["id"] },
+          { foreignKeyName: 'deal_applications_creator_id_fkey'; columns: ["creator_id"]; isOneToOne: false; referencedRelation: 'profiles'; referencedColumns: ["id"] },
         ];
       };
       employee_pii: {
@@ -370,6 +530,29 @@ export type Database = {
           { foreignKeyName: 'family_controls_child_id_fkey'; columns: ["child_id"]; isOneToOne: false; referencedRelation: 'profiles'; referencedColumns: ["id"] },
         ];
       };
+      files: {
+        Row: {
+          key: string;
+          owner_id: string;
+          kind: string;
+          created_at: string;
+        };
+        Insert: {
+          key: string;
+          owner_id: string;
+          kind: string;
+          created_at?: string;
+        };
+        Update: {
+          key?: string;
+          owner_id?: string;
+          kind?: string;
+          created_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: 'files_owner_id_fkey'; columns: ["owner_id"]; isOneToOne: false; referencedRelation: 'profiles'; referencedColumns: ["id"] },
+        ];
+      };
       incident_affected_users: {
         Row: {
           incident_id: string;
@@ -437,6 +620,7 @@ export type Database = {
           resolved_at: string | null;
           created_at: string;
           updated_at: string;
+          late_alert: boolean;
         };
         Insert: {
           id?: string;
@@ -453,6 +637,7 @@ export type Database = {
           resolved_at?: string | null;
           created_at?: string;
           updated_at?: string;
+          late_alert?: boolean;
         };
         Update: {
           id?: string;
@@ -469,6 +654,7 @@ export type Database = {
           resolved_at?: string | null;
           created_at?: string;
           updated_at?: string;
+          late_alert?: boolean;
         };
         Relationships: [
           { foreignKeyName: 'incidents_assignee_id_fkey'; columns: ["assignee_id"]; isOneToOne: false; referencedRelation: 'profiles'; referencedColumns: ["id"] },
@@ -484,6 +670,8 @@ export type Database = {
           provider_id: string | null;
           error: string | null;
           updated_at: string;
+          attempts: number;
+          next_try_at: string;
         };
         Insert: {
           id?: string;
@@ -493,6 +681,8 @@ export type Database = {
           provider_id?: string | null;
           error?: string | null;
           updated_at?: string;
+          attempts?: number;
+          next_try_at?: string;
         };
         Update: {
           id?: string;
@@ -502,6 +692,8 @@ export type Database = {
           provider_id?: string | null;
           error?: string | null;
           updated_at?: string;
+          attempts?: number;
+          next_try_at?: string;
         };
         Relationships: [
           { foreignKeyName: 'notification_deliveries_notification_id_fkey'; columns: ["notification_id"]; isOneToOne: false; referencedRelation: 'notifications'; referencedColumns: ["id"] },
@@ -554,6 +746,125 @@ export type Database = {
           { foreignKeyName: 'notifications_incident_id_fkey'; columns: ["incident_id"]; isOneToOne: false; referencedRelation: 'incidents'; referencedColumns: ["id"] },
           { foreignKeyName: 'notifications_payslip_id_fkey'; columns: ["payslip_id"]; isOneToOne: false; referencedRelation: 'payslips'; referencedColumns: ["id"] },
           { foreignKeyName: 'notifications_user_id_fkey'; columns: ["user_id"]; isOneToOne: false; referencedRelation: 'profiles'; referencedColumns: ["id"] },
+        ];
+      };
+      passes: {
+        Row: {
+          id: string;
+          campaign_id: string;
+          user_id: string;
+          code: string;
+          status: Database['public']['Enums']['pass_status'];
+          valid_on: string;
+          used_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          campaign_id: string;
+          user_id: string;
+          code: string;
+          status?: Database['public']['Enums']['pass_status'];
+          valid_on?: string;
+          used_at?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          campaign_id?: string;
+          user_id?: string;
+          code?: string;
+          status?: Database['public']['Enums']['pass_status'];
+          valid_on?: string;
+          used_at?: string | null;
+          created_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: 'passes_campaign_id_fkey'; columns: ["campaign_id"]; isOneToOne: false; referencedRelation: 'b2b_campaigns'; referencedColumns: ["id"] },
+          { foreignKeyName: 'passes_user_id_fkey'; columns: ["user_id"]; isOneToOne: false; referencedRelation: 'profiles'; referencedColumns: ["id"] },
+        ];
+      };
+      payments: {
+        Row: {
+          id: string;
+          purpose: Database['public']['Enums']['payment_purpose'];
+          payer_id: string | null;
+          payee_id: string | null;
+          subject_id: string;
+          description: string;
+          amount_minor: number;
+          fee_minor: number;
+          currency: string;
+          status: Database['public']['Enums']['payment_status'];
+          provider: string | null;
+          provider_id: string | null;
+          page_url: string | null;
+          created_at: string;
+          paid_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          purpose: Database['public']['Enums']['payment_purpose'];
+          payer_id?: string | null;
+          payee_id?: string | null;
+          subject_id: string;
+          description: string;
+          amount_minor: number;
+          fee_minor?: number;
+          currency: string;
+          status?: Database['public']['Enums']['payment_status'];
+          provider?: string | null;
+          provider_id?: string | null;
+          page_url?: string | null;
+          created_at?: string;
+          paid_at?: string | null;
+        };
+        Update: {
+          id?: string;
+          purpose?: Database['public']['Enums']['payment_purpose'];
+          payer_id?: string | null;
+          payee_id?: string | null;
+          subject_id?: string;
+          description?: string;
+          amount_minor?: number;
+          fee_minor?: number;
+          currency?: string;
+          status?: Database['public']['Enums']['payment_status'];
+          provider?: string | null;
+          provider_id?: string | null;
+          page_url?: string | null;
+          created_at?: string;
+          paid_at?: string | null;
+        };
+        Relationships: [
+          { foreignKeyName: 'payments_payee_id_fkey'; columns: ["payee_id"]; isOneToOne: false; referencedRelation: 'profiles'; referencedColumns: ["id"] },
+          { foreignKeyName: 'payments_payer_id_fkey'; columns: ["payer_id"]; isOneToOne: false; referencedRelation: 'profiles'; referencedColumns: ["id"] },
+        ];
+      };
+      payout_accounts: {
+        Row: {
+          user_id: string;
+          provider: string;
+          account_id: string;
+          ready: boolean;
+          updated_at: string;
+        };
+        Insert: {
+          user_id: string;
+          provider: string;
+          account_id: string;
+          ready?: boolean;
+          updated_at?: string;
+        };
+        Update: {
+          user_id?: string;
+          provider?: string;
+          account_id?: string;
+          ready?: boolean;
+          updated_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: 'payout_accounts_user_id_fkey'; columns: ["user_id"]; isOneToOne: false; referencedRelation: 'profiles'; referencedColumns: ["id"] },
         ];
       };
       payslips: {
@@ -651,6 +962,11 @@ export type Database = {
           updated_at: string;
           birth_date: string | null;
           guardian_id: string | null;
+          tier_expires_at: string | null;
+          handle: string | null;
+          bio: string | null;
+          followers: Json;
+          media_kit_public: boolean;
         };
         Insert: {
           id: string;
@@ -666,6 +982,11 @@ export type Database = {
           updated_at?: string;
           birth_date?: string | null;
           guardian_id?: string | null;
+          tier_expires_at?: string | null;
+          handle?: string | null;
+          bio?: string | null;
+          followers?: Json;
+          media_kit_public?: boolean;
         };
         Update: {
           id?: string;
@@ -681,9 +1002,34 @@ export type Database = {
           updated_at?: string;
           birth_date?: string | null;
           guardian_id?: string | null;
+          tier_expires_at?: string | null;
+          handle?: string | null;
+          bio?: string | null;
+          followers?: Json;
+          media_kit_public?: boolean;
         };
         Relationships: [
           { foreignKeyName: 'profiles_guardian_id_fkey'; columns: ["guardian_id"]; isOneToOne: false; referencedRelation: 'profiles'; referencedColumns: ["id"] },
+        ];
+      };
+      push_tokens: {
+        Row: {
+          token: string;
+          user_id: string;
+          updated_at: string;
+        };
+        Insert: {
+          token: string;
+          user_id: string;
+          updated_at?: string;
+        };
+        Update: {
+          token?: string;
+          user_id?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: 'push_tokens_user_id_fkey'; columns: ["user_id"]; isOneToOne: false; referencedRelation: 'profiles'; referencedColumns: ["id"] },
         ];
       };
       split_bill_participants: {
@@ -694,6 +1040,7 @@ export type Database = {
           name: string;
           share_minor: number;
           paid_at: string | null;
+          pay_token: string;
         };
         Insert: {
           id?: string;
@@ -702,6 +1049,7 @@ export type Database = {
           name: string;
           share_minor: number;
           paid_at?: string | null;
+          pay_token?: string;
         };
         Update: {
           id?: string;
@@ -710,6 +1058,7 @@ export type Database = {
           name?: string;
           share_minor?: number;
           paid_at?: string | null;
+          pay_token?: string;
         };
         Relationships: [
           { foreignKeyName: 'split_bill_participants_split_bill_id_fkey'; columns: ["split_bill_id"]; isOneToOne: false; referencedRelation: 'split_bills'; referencedColumns: ["id"] },
@@ -769,7 +1118,7 @@ export type Database = {
       spots: {
         Row: {
           id: string;
-          google_place_id: string;
+          google_place_id: string | null;
           label: string | null;
           latitude: number | null;
           longitude: number | null;
@@ -780,10 +1129,11 @@ export type Database = {
           wikipedia_fetched_at: string | null;
           created_at: string;
           updated_at: string;
+          osm_id: string | null;
         };
         Insert: {
           id?: string;
-          google_place_id: string;
+          google_place_id?: string | null;
           label?: string | null;
           latitude?: number | null;
           longitude?: number | null;
@@ -794,10 +1144,11 @@ export type Database = {
           wikipedia_fetched_at?: string | null;
           created_at?: string;
           updated_at?: string;
+          osm_id?: string | null;
         };
         Update: {
           id?: string;
-          google_place_id?: string;
+          google_place_id?: string | null;
           label?: string | null;
           latitude?: number | null;
           longitude?: number | null;
@@ -808,8 +1159,35 @@ export type Database = {
           wikipedia_fetched_at?: string | null;
           created_at?: string;
           updated_at?: string;
+          osm_id?: string | null;
         };
         Relationships: [
+        ];
+      };
+      subscriptions: {
+        Row: {
+          user_id: string;
+          provider: string;
+          subscription_id: string;
+          active: boolean;
+          updated_at: string;
+        };
+        Insert: {
+          user_id: string;
+          provider: string;
+          subscription_id: string;
+          active?: boolean;
+          updated_at?: string;
+        };
+        Update: {
+          user_id?: string;
+          provider?: string;
+          subscription_id?: string;
+          active?: boolean;
+          updated_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: 'subscriptions_user_id_fkey'; columns: ["user_id"]; isOneToOne: false; referencedRelation: 'profiles'; referencedColumns: ["id"] },
         ];
       };
       system_configs: {
@@ -971,18 +1349,51 @@ export type Database = {
     Views: { [_ in never]: never };
     Functions: {
       acknowledge_notification: { Args: { notification_id: string }; Returns: string };
+      answer_application: { Args: { application: string; accept: boolean }; Returns: undefined };
+      apply_to_deal: { Args: { campaign: string; pitch_text: string }; Returns: string };
+      bill_share: { Args: { token: string }; Returns: { title: string; owner_name: string; name: string; amount_minor: number; currency: string; paid: boolean }[] };
       can_use_location: { Args: never; Returns: boolean };
+      claim_deliveries: { Args: { batch?: number }; Returns: { id: string; channel: Database['public']['Enums']['notification_channel']; title: string; body: string; email: string; tokens: string[] }[] };
+      claim_pass: { Args: { campaign: string }; Returns: string };
       consume_ai_request: { Args: never; Returns: number };
       create_family_code: { Args: never; Returns: string };
+      deliver_deal: { Args: { application: string; url: string }; Returns: undefined };
+      drop_push_token: { Args: { device_token: string }; Returns: undefined };
+      end_subscription: { Args: { subscription: string }; Returns: undefined };
+      executive_days: { Args: { first_day: string; last_day: string }; Returns: { day: string; new_users: number; active_users: number; content: number; checkins: number; b2c_minor: number; b2b_minor: number; ai_calls: number; ai_micros: number; incidents: number }[] };
+      executive_now: { Args: never; Returns: { users: number; monthly_users: number; paying: number; partners: number; open_incidents: number; late_incidents: number; payroll_minor: number; roles: Json; tiers: Json }[] };
+      export_my_data: { Args: never; Returns: Json };
+      find_people: { Args: { search: string }; Returns: { id: string; email: string; display_name: string; role: Database['public']['Enums']['user_role']; tier: Database['public']['Enums']['subscription_tier']; created_at: string }[] };
+      finish_delivery: { Args: { delivery: string; sent: boolean; problem?: string }; Returns: undefined };
       get_employee_pii: { Args: { employee: string }; Returns: { national_id: string; bank_sort_code: string; bank_account: string }[] };
       join_family: { Args: { code: string }; Returns: undefined };
-      live_checkins: { Args: { only_spot: string }; Returns: { id: string; spot_id: string; video_key: string; duration_seconds: number; display_name: string; is_mine: boolean }[] };
+      live_checkins: { Args: { near_lat?: number; near_lng?: number }; Returns: { id: string; spot_id: string; place: string; latitude: number; longitude: number; video_key: string; duration_seconds: number; display_name: string; is_mine: boolean }[] };
+      live_offers: { Args: { near_lat?: number; near_lng?: number }; Returns: { id: string; kind: Database['public']['Enums']['campaign_kind']; title: string; terms: string; price_minor: number; discount_pct: number; currency: string; left_today: number; business_name: string; spot_id: string; place: string; latitude: number; longitude: number }[] };
+      mark_active: { Args: never; Returns: undefined };
       mark_notification_read: { Args: { notification_id: string }; Returns: undefined };
+      media_kit: { Args: { kit_handle: string }; Returns: { display_name: string; handle: string; bio: string; persona: Database['public']['Enums']['vibe_persona']; followers: Json; public_clips: number; deals_done: number }[] };
+      my_team: { Args: never; Returns: { id: string; full_name: string }[] };
+      open_deals: { Args: never; Returns: { id: string; title: string; brief: string; terms: string; budget_minor: number; currency: string; business_name: string; ends_at: string; application_id: string; application_status: Database['public']['Enums']['application_status']; min_followers: number; max_followers: number; fits: boolean }[] };
+      partner_applicants: { Args: { partner: string }; Returns: { id: string; campaign_id: string; deal: string; budget_minor: number; currency: string; creator: string; handle: string; bio: string; followers: Json; pitch: string; status: Database['public']['Enums']['application_status']; delivery_url: string; created_at: string }[] };
+      partner_report: { Args: { partner: string; days?: number }; Returns: { seen: number; opened: number; taken: number; used: number; clips: number; income_minor: number; deals_minor: number }[] };
       purge_expired_checkins: { Args: never; Returns: string[] };
+      raise_alerts: { Args: never; Returns: number };
+      record_offer_views: { Args: { campaigns: string[]; were_opened?: boolean }; Returns: undefined };
+      redeem_pass: { Args: { pass_code: string }; Returns: { title: string; holder: string; discount_pct: number }[] };
+      refund_payment: { Args: { payment: string }; Returns: boolean };
+      renew_subscription: { Args: { subscription: string; invoice: string; amount: number; code: string }; Returns: undefined };
+      report_checkin: { Args: { checkin: string; reason: string; block_author?: boolean }; Returns: undefined };
+      save_push_token: { Args: { device_token: string }; Returns: undefined };
       set_birth_date: { Args: { born: string }; Returns: string };
       set_employee_pii: { Args: { employee: string; national_id: string; bank_sort_code: string; bank_account: string }; Returns: undefined };
+      settle_payment: { Args: { payment: string; subscription?: string }; Returns: boolean };
+      start_bill_payment: { Args: { token: string }; Returns: string };
+      start_payment: { Args: { what: Database['public']['Enums']['payment_purpose']; subject?: string }; Returns: string };
+      support_staff: { Args: never; Returns: { id: string; display_name: string }[] };
+      unused_files: { Args: never; Returns: string[] };
     };
     Enums: {
+      application_status: 'APPLIED' | 'ACCEPTED' | 'DECLINED' | 'DELIVERED' | 'PAID';
       campaign_kind: 'SKIP_THE_LINE' | 'DISCOUNT' | 'CREATOR_SPONSORSHIP';
       campaign_status: 'DRAFT' | 'LIVE' | 'PAUSED' | 'ENDED';
       content_visibility: 'PRIVATE' | 'PUBLIC';
@@ -992,7 +1403,10 @@ export type Database = {
       incident_severity: 'P1' | 'P2' | 'P3' | 'P4';
       incident_status: 'OPEN' | 'INVESTIGATING' | 'IDENTIFIED' | 'FIX_DEPLOYED' | 'RESOLVED' | 'CLOSED';
       notification_channel: 'email' | 'push' | 'in_app';
+      pass_status: 'PENDING' | 'ACTIVE' | 'USED' | 'CANCELLED';
       pay_basis: 'SALARIED' | 'HOURLY';
+      payment_purpose: 'BILL_SHARE' | 'PRO' | 'TRIP_PASS' | 'FAST_PASS' | 'DEAL';
+      payment_status: 'PENDING' | 'PAID' | 'FAILED' | 'REFUNDED';
       payslip_status: 'DRAFT' | 'ISSUED' | 'VOID';
       split_status: 'OPEN' | 'SETTLED' | 'CANCELLED';
       subscription_tier: 'FREE' | 'PRO' | 'TRIP_PASS';

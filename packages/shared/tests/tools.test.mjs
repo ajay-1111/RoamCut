@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { palette, SharedTools } from '../src/index.ts';
+import { palette, tones, SharedTools } from '../src/index.ts';
 
 const { cases } = JSON.parse(readFileSync(new URL('../split-cases.json', import.meta.url), 'utf8'));
 
@@ -41,8 +41,14 @@ test('text colours are readable on their backgrounds', () => {
     const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
     return (x + 0.05) / (y + 0.05);
   };
-  const pairs = [['ink', 'white'], ['muted', 'cream'], ['muted', 'biscuit'], ['mocha', 'cream'], ['mocha', 'biscuit'], ['white', 'mocha'], ['white', 'latte'], ['ink', 'vanilla']];
+  const pairs = [['ink', 'white'], ['muted', 'cream'], ['muted', 'biscuit'], ['mocha', 'cream'], ['mocha', 'biscuit'], ['white', 'mocha'], ['white', 'latte'], ['ink', 'vanilla'], ['white', 'clay'], ['ink', 'honey'], ['ink', 'apricot'], ['ink', 'coral'], ['ink', 'blush'], ['clay', 'white'], ['clay', 'cream']];
   for (const [text, back] of pairs) {
     assert.ok(ratio(palette[text], palette[back]) >= 4.5, `${text} on ${back}`);
+  }
+  for (const back of palette.accent.slice(0, 3)) assert.ok(ratio('#ffffff', back) >= 4.5, `white on the button at ${back}`);
+  for (const back of palette.dawn) assert.ok(ratio(palette.muted, back) >= 4.5, `muted on dawn at ${back}`);
+  for (const { soft, bold } of Object.values(tones)) {
+    for (const back of soft) assert.ok(ratio(palette.muted, back) >= 4.5, `muted on ${back}`);
+    for (const back of bold) assert.ok(ratio(palette.ink, back) >= 3, `icon on ${back}`);
   }
 });

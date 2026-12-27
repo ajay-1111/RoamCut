@@ -1,11 +1,11 @@
 # RoamCut. Author: Ajay Reddy Gopu
 [project]
 name = "roamcut-api"
-version = "0.1.0"
-description = "RoamCut backend: bill splitting, grounded scripts and swappable providers"
+version = "0.2.0"
+description = "RoamCut backend: scripts, payments, payroll and swappable providers"
 authors = [{ name = "Ajay Reddy Gopu" }]
 requires-python = ">=3.12"
-dependencies = ["fastapi>=0.136,<1", "httpx>=0.28,<1", "pydantic>=2.11,<3", "uvicorn>=0.35,<1"]
+dependencies = ["fastapi>=0.136,<1", "fpdf2>=2.8,<3", "httpx>=0.28,<1", "pydantic>=2.11,<3", "tzdata>=2025.2", "uvicorn>=0.35,<1"]
 
 [dependency-groups]
 dev = ["mypy>=1.17", "pytest>=8.4", "ruff>=0.12"]
@@ -29,7 +29,7 @@ select = ["E", "F", "I", "B", "UP", "S", "ASYNC", "D1"]
 ignore = ["D100", "D104", "D107"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/*" = ["S101", "S105", "S106", "S107", "D1"]
+"tests/*" = ["S101", "S105", "S106", "S107", "S603", "S607", "D1"]
 
 [tool.mypy]
 strict = true

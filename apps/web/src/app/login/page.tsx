@@ -1,7 +1,7 @@
 // RoamCut. Author: Ajay Reddy Gopu
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
-import { Scene } from '@/components/scene';
+import { Art } from '@/components/art';
 import { getProfile } from '@/lib/auth';
 import { LoginForm } from './login-form';
 
@@ -18,12 +18,12 @@ export default async function LoginPage() {
           <br />
           Cut the film.
         </h1>
-        <Scene className="h-44 w-full animate-rise rounded-lg sm:h-64 lg:h-auto lg:min-h-0 lg:flex-1" />
+        <Art name="river" className="h-44 w-full animate-rise rounded-lg sm:h-64 lg:h-auto lg:min-h-0 lg:flex-1" />
       </section>
       <section className="mx-auto flex w-full max-w-md animate-rise flex-col justify-center gap-6 p-6">
         <div>
-          <h2 className="text-3xl">Sign in to the console</h2>
-          <p className="mt-2 text-muted-foreground">For partners and staff.</p>
+          <h2 className="text-3xl">Sign in</h2>
+          <p className="mt-2 text-muted-foreground">For creators, businesses and staff.</p>
         </div>
         <LoginForm />
       </section>

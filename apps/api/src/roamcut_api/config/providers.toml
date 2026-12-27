@@ -16,20 +16,23 @@ auto_failover = false
 [jobs.payments.options.stripe]
 label = "Stripe"
 class = "payments:StripePayments"
-secrets = { api_key = "STRIPE_SECRET_KEY" }
-settings = { base_url = "https://api.stripe.com" }
+secrets = { api_key = "STRIPE_SECRET_KEY", webhook_secret = "STRIPE_WEBHOOK_SECRET" }
+optional_secrets = ["webhook_secret"]
+settings = { base_url = "https://api.stripe.com", payout_country = "GB" }
 [jobs.payments.options.paypal]
-label = "PayPal"
+label = "PayPal (one-off payments only)"
 class = "payments:PayPalPayments"
-secrets = { client_id = "PAYPAL_CLIENT_ID", client_secret = "PAYPAL_CLIENT_SECRET" }
+secrets = { client_id = "PAYPAL_CLIENT_ID", client_secret = "PAYPAL_CLIENT_SECRET", webhook_id = "PAYPAL_WEBHOOK_ID" }
+optional_secrets = ["webhook_id"]
 settings = { base_url = "https://api-m.sandbox.paypal.com" }
 
 [jobs.places]
 label = "Places"
-active = "google"
-backup = "openstreetmap"
+# Google's terms do not allow storing its places or drawing them on another map, so
+# the live map needs OpenStreetMap. Google is here for screens that only display it.
+active = "openstreetmap"
 enabled = true
-auto_failover = true
+auto_failover = false
 [jobs.places.options.google]
 label = "Google Places"
 class = "places:GooglePlaces"
@@ -38,7 +41,7 @@ settings = { base_url = "https://places.googleapis.com" }
 [jobs.places.options.openstreetmap]
 label = "OpenStreetMap"
 class = "places:OpenStreetMapPlaces"
-settings = { base_url = "https://overpass-api.de" }
+settings = { base_url = "https://overpass-api.de", search_url = "https://nominatim.openstreetmap.org" }
 
 [jobs.facts]
 label = "Facts"
@@ -64,6 +67,30 @@ secrets = { api_key = "OPEN_METEO_API_KEY" }
 optional_secrets = true
 settings = { base_url = "https://api.open-meteo.com" }
 
+[jobs.cities]
+label = "City search"
+active = "open_meteo"
+enabled = true
+auto_failover = true
+[jobs.cities.options.open_meteo]
+label = "Open-Meteo"
+class = "weather:OpenMeteoCities"
+secrets = { api_key = "OPEN_METEO_API_KEY" }
+optional_secrets = true
+settings = { base_url = "https://geocoding-api.open-meteo.com" }
+
+[jobs.rates]
+label = "Exchange rates"
+active = "frankfurter"
+enabled = true
+auto_failover = true
+[jobs.rates.options.frankfurter]
+label = "Frankfurter"
+class = "rates:FrankfurterRates"
+settings = { base_url = "https://api.frankfurter.dev" }
+
+# Prices are US dollars per million tokens, and only feed the spend chart. Check
+# them against Google's price list when you change model.
 [jobs.ai]
 label = "AI writer"
 active = "gemini_lite"
@@ -74,12 +101,12 @@ auto_failover = true
 label = "Gemini Flash-Lite"
 class = "ai:GeminiAI"
 secrets = { api_key = "GEMINI_API_KEY" }
-settings = { base_url = "https://generativelanguage.googleapis.com", model = "gemini-3.5-flash-lite" }
+settings = { base_url = "https://generativelanguage.googleapis.com", model = "gemini-3.5-flash-lite", usd_per_million_in = 0.30, usd_per_million_out = 2.50 }
 [jobs.ai.options.gemini_flash]
 label = "Gemini Flash"
 class = "ai:GeminiAI"
 secrets = { api_key = "GEMINI_API_KEY" }
-settings = { base_url = "https://generativelanguage.googleapis.com", model = "gemini-3.8-flash" }
+settings = { base_url = "https://generativelanguage.googleapis.com", model = "gemini-3.8-flash", usd_per_million_in = 1.50, usd_per_million_out = 7.50 }
 
 [jobs.files]
 label = "Files"
@@ -98,6 +125,28 @@ label = "Supabase Storage"
 class = "files:SupabaseFiles"
 secrets = { url = "SUPABASE_URL", service_key = "SUPABASE_SERVICE_ROLE_KEY" }
 settings = { bucket = "roamcut-private" }
+
+[jobs.video]
+label = "Clip editing"
+active = "ffmpeg"
+enabled = true
+auto_failover = false
+[jobs.video.options.ffmpeg]
+label = "FFmpeg on the server"
+class = "video:FfmpegVideo"
+settings = { ffmpeg = "ffmpeg", ffprobe = "ffprobe", timeout_seconds = 90, max_width = 1080 }
+
+[jobs.push]
+label = "Phone alerts"
+active = "expo"
+enabled = true
+auto_failover = false
+[jobs.push.options.expo]
+label = "Expo"
+class = "push:ExpoPush"
+secrets = { access_token = "EXPO_ACCESS_TOKEN" }
+optional_secrets = true
+settings = { base_url = "https://exp.host" }
 
 [jobs.email]
 label = "Email"

@@ -16,7 +16,9 @@ cd apps/api && uv run ruff check . && uv run ruff format --check . && uv run myp
 
 ## House rules
 
-- **Colours:** use only `packages/shared/src/palette.ts`. Show errors with weight and a border.
+- **Colours:** use only `packages/shared/src/palette.ts`: mocha and vanilla, warmed by honey, apricot,
+  coral and blush. Only the map uses ordinary map colours. Show errors with weight and a border.
+- **Drawings** live once in `packages/shared/src/art.ts`, and both apps draw them from there.
 - **Movement:** every animation must stop when the device asks for less motion.
 - **Shared logic** goes in `SharedTools`, once per language. Both versions must pass
   `packages/shared/split-cases.json`.

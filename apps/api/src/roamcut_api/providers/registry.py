@@ -24,7 +24,7 @@ class Option(BaseModel):
     label: str
     path: str = Field(alias="class")
     secrets: dict[str, str] = {}
-    optional_secrets: bool = False
+    optional_secrets: bool | list[str] = False
     settings: dict[str, Any] = {}
 
 
@@ -101,7 +101,7 @@ class Registry:
     def has_keys(self, job: str, option: str) -> bool:
         """Say whether an option's secrets are present, without revealing them."""
         found = self._base[job].options[option]
-        return found.optional_secrets or all(self._env.get(name) for name in found.secrets.values())
+        return not self._missing(found)
 
     def build(self, job: str, option: str) -> Any:
         """Create one provider with its own secrets and settings."""
@@ -109,12 +109,22 @@ class Registry:
         if found is None:
             raise ProviderNotReady(f"{option} is not available for {job}")
         if not self.has_keys(job, option):
-            missing = [name for name in found.secrets.values() if not self._env.get(name)]
-            raise ProviderNotReady(f"{found.label} needs {', '.join(missing)}")
+            raise ProviderNotReady(f"{found.label} needs {', '.join(self._missing(found))}")
         module, _, name = found.path.partition(":")
         provider = getattr(importlib.import_module(f"roamcut_api.providers.{module}"), name)
         secrets = {key: self._env[var] for key, var in found.secrets.items() if self._env.get(var)}
         return provider(Settings(secrets=secrets, values=found.settings), self._client)
+
+    def _missing(self, option: Option) -> list[str]:
+        """List the environment variables an option still needs."""
+        if option.optional_secrets is True:
+            return []
+        spare = option.optional_secrets or []
+        return [
+            variable
+            for name, variable in option.secrets.items()
+            if name not in spare and not self._env.get(variable)
+        ]
 
     async def run[T](self, job: str, work: Callable[[Any], Awaitable[T]]) -> T:
         """Do some work with the active provider, using the backup only where that is safe."""

@@ -4,32 +4,44 @@
 
 **Roam somewhere. Cut the film.**
 
-A travel, filming and bill-splitting app, with a console for the business behind it.
+For travellers, and for small, medium and big content creators: find the spot, film it, split the bill.
 
 [![Checks](https://github.com/ajay-1111/RoamCut/actions/workflows/checks.yml/badge.svg?branch=Dev)](https://github.com/ajay-1111/RoamCut/actions/workflows/checks.yml)
-![Next.js 15](https://img.shields.io/badge/Next.js-15-3a271d)
-![Expo 58](https://img.shields.io/badge/Expo-58-6b4a36)
-![FastAPI](https://img.shields.io/badge/FastAPI-Python-8a6446)
-![Supabase](https://img.shields.io/badge/Supabase-Postgres-3a271d)
+![Next.js 15](https://img.shields.io/badge/Next.js-15-7a3f26)
+![Expo 58](https://img.shields.io/badge/Expo-58-b4532c)
+![FastAPI](https://img.shields.io/badge/FastAPI-Python-e8694a)
+![Supabase](https://img.shields.io/badge/Supabase-Postgres-6b4a36)
 
-![Four phone screens: sign in, home, splitting a bill and family controls](docs/screenshots/phone.png)
+![Five phone screens: home, the live map, a pass with its QR code, your studio and splitting a bill](docs/screenshots/phone.png)
 
 </div>
 
 *Screenshots use sample data.*
 
-## What works today
+## What it does
+
+**On the phone**
 
 | Area | What you can do |
 | --- | --- |
-| **Phone app** | Sign up, set your age, link a child, split a bill in any of three currencies, read and confirm messages, report a problem |
-| **Console** | Sign in by role, see live totals, open incidents and waiting partners, and switch providers |
-| **Python API** | Split bills, write film scripts from credited sources, and test or change providers |
-| **Database** | 24 tables, each with its own access rules, plus an audit log nobody can edit |
+| **Film** | Spot a landmark and get a short script from credited facts, a framing tip and the light right now. Trim, caption and cut on the beat |
+| **Live map** | See clips that vanish after 12 hours and passes from places nearby. Posts start anonymous and 30 minutes late |
+| **Creators** | Keep scripts and clips in a studio, share a media kit, apply for paid deals, and check a contract for costly clauses |
+| **Bills** | Scan a receipt, convert the currency, split it, and send each friend a payment link |
+| **Packing** | Photograph clothes and get outfits matched to the forecast |
+| **Family** | Link a child, choose what they can use, and see what they see |
 
-**Being built next:** camera, live map, outfits, brand deals, payment links, and the full support,
-payroll and partner screens. The API can already write scripts; the camera screen that uses it
-comes next.
+**On the web**
+
+| Area | What you can do |
+| --- | --- |
+| **Executive** | Income, users, AI spend, approvals, roles, prices, settings, audit log, CSV download |
+| **Support** | A queue sorted by urgency, private notes, and updates people confirm they have read |
+| **HR and payroll** | Hours, overtime, pay runs that a person checks before issue, and payslip PDFs |
+| **Partners** | Passes and creator briefs, door scanning, results from map to door, and creator payments |
+| **Everyone** | Plans, two-step sign-in, payment links and media kits |
+
+The database has 36 tables, each with its own access rules, plus an audit log nobody can edit.
 
 ![The console overview](docs/screenshots/console.png)
 
@@ -40,13 +52,13 @@ flowchart LR
   phone["Phone app<br/>Expo"] --> db[("Supabase<br/>sign-in, data, live updates")]
   web["Console<br/>Next.js"] --> db
   web --> api["API<br/>FastAPI"]
-  phone -. "camera, next" .-> api
+  phone --> api
   api --> db
   api --> registry{{"Provider registry"}}
-  registry --> pay["Payments"]
-  registry --> places["Places"]
-  registry --> ai["AI, facts, weather"]
-  registry --> more["Files, email, MCP"]
+  registry --> pay["Payments and exchange rates"]
+  registry --> places["Places, facts, weather"]
+  registry --> ai["AI and video"]
+  registry --> more["Files, email, push, MCP"]
 ```
 
 | Folder | Contents |
@@ -54,8 +66,8 @@ flowchart LR
 | `apps/mobile` | Phone app |
 | `apps/web` | Console |
 | `apps/api` | Python backend |
-| `packages/shared` | `SharedTools` and the colour palette, used by both apps |
-| `packages/database` | Migrations, access tests and generated types |
+| `packages/shared` | `SharedTools`, the colours and the animated drawings, used by both apps |
+| `packages/database` | Migrations, access tests, generated types and the demo |
 
 ## Changing a provider
 
@@ -71,7 +83,45 @@ Business logic never names a company. It asks the registry for a job, such as "p
 
 ![The Connections screen on a computer and a phone](docs/screenshots/connections.png)
 
-## Run it
+## Try the demo
+
+No accounts or keys needed. The demo runs the real database rules on your computer, with invented
+people, and forgets everything when you stop it. You need Node 22 or later and
+[uv](https://docs.astral.sh/uv/).
+
+```sh
+npm install
+npm run demo
+```
+
+In a second terminal, start the API:
+
+```sh
+cd apps/api && uv sync
+SUPABASE_URL=http://127.0.0.1:54321 SUPABASE_ANON_KEY=demo SUPABASE_SERVICE_ROLE_KEY=demo-service \
+  uv run uvicorn roamcut_api.asgi:app
+```
+
+In a third, start the console, then open http://localhost:3000:
+
+```sh
+NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 NEXT_PUBLIC_SUPABASE_ANON_KEY=demo npm run dev:web
+```
+
+Every password is `roamcut-demo`.
+
+| Sign in as | To see |
+| --- | --- |
+| `admin@demo.test` | Everything |
+| `support@demo.test` | The support desk |
+| `hr@demo.test` | HR and payroll |
+| `cafe@demo.test` | A partner business |
+| `maya@demo.test`, `tom@demo.test` | A creator and a traveller |
+| `teen@demo.test`, `child@demo.test` | Accounts for under 18s and under 16s |
+
+Scripts, receipts, payments and emails need a real key from their provider.
+
+## Run it for real
 
 You need Node 22 or later, [uv](https://docs.astral.sh/uv/) and a Supabase project.
 
@@ -123,18 +173,25 @@ npm run dev:web
 npm run dev:mobile
 ```
 
-The console opens at http://localhost:3000.
+The console opens at http://localhost:3000. Clip editing needs [FFmpeg](https://ffmpeg.org) where the
+API runs. Keep `RUN_JOBS=1` on at least one API server: it sends messages and deletes expired clips.
+
+**6. Take payments.** In Stripe, turn on Connect with Express accounts. Point a webhook at
+`https://YOUR-API/v1/webhooks/stripe` for `checkout.session.completed`,
+`checkout.session.async_payment_succeeded`, `invoice.paid`, `customer.subscription.deleted` and
+`charge.refunded`. Put its signing secret in `STRIPE_WEBHOOK_SECRET`.
 
 ## Ages and privacy
 
 | Age | Account |
 | --- | --- |
-| Under 16 | Needs a linked parent or guardian. Location starts off. No payments or live map posts |
-| 16 and 17 | Own account, private clips, no live map posts |
+| Under 16 | Needs a linked parent or guardian. Location starts off. No payments, live map posts or AI |
+| 16 and 17 | Own account, private clips. No live map posts, card payments or AI |
 | 18 and over | Everything |
 
 The database enforces these rules, not just the screens. Live map posts are anonymous and delayed
-by 30 minutes unless the author chooses otherwise. Ages are self-declared for now.
+by 30 minutes unless the author chooses otherwise. Ages are self-declared for now. AI features are
+for 18 and over because Google's Gemini terms require it.
 
 ## Roles
 
@@ -153,10 +210,26 @@ merges only when all checks pass. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Before launch
 
-- Choose an age-check provider.
+**Legal and money**
+
+- Choose an age-check provider. Google's terms also limit Gemini in apps that under 18s are likely to
+  use, so get legal advice or switch the AI provider.
+- Pay staff through HMRC-recognised payroll software. The tax and National Insurance figures here are
+  estimates to check.
+- Plans are sold on the web only. Selling them inside the phone app needs Apple and Google billing.
+- Review the starting prices and the 10% partner fee in Settings.
+
+**Providers**
+
 - Move Open-Meteo to its commercial address; the free one is for non-commercial use.
+- Replace the sender address `hello@example.com`, and add an Expo project ID for push messages.
 - Confirm that Google's terms allow each use of Places data. RoamCut stores only place IDs and
   sends no Places data to the AI.
+
+**Testing**
+
+- Try it on real phones, a live Supabase project and Stripe test mode. So far it has been tested in
+  a browser with simulated providers.
 - Turn on `security.require_mfa_for_staff` once staff can enrol.
 
 ---

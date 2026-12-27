@@ -57,7 +57,7 @@ const fks = await rows(`
     and ref.relnamespace = 'public'::regnamespace order by 2, 1`);
 const functions = await rows(`
   select p.proname as name, p.proretset as is_set, rt.typname as ret,
-    p.proargnames as names, p.proargmodes::text[] as modes, p.pronargs as nin,
+    p.proargnames as names, p.proargmodes::text[] as modes, p.pronargs as nin, p.pronargdefaults as ndef,
     (select json_agg(t.typname order by a.n)
        from unnest(coalesce(p.proallargtypes, p.proargtypes::oid[])) with ordinality a(oid, n)
        join pg_type t on t.oid = a.oid) as types
@@ -99,7 +99,8 @@ for (const f of functions) {
   const args = [];
   const table = [];
   (f.types ?? []).forEach((type, i) => {
-    (f.modes?.[i] === 't' ? table : args).push(`${f.names[i]}: ${ts(type)}`);
+    const optional = f.modes?.[i] !== 't' && i >= f.nin - f.ndef;
+    (f.modes?.[i] === 't' ? table : args).push(`${f.names[i]}${optional ? '?' : ''}: ${ts(type)}`);
   });
   const ret = table.length ? `{ ${table.join('; ')} }` : ts(f.ret);
   out.push(
