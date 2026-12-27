@@ -20,7 +20,14 @@ from roamcut_api.web.supabase import Person, Supabase
 
 log = logging.getLogger("roamcut")
 CHOICES_LAST_SECONDS = 30
-EXTENSIONS = {"clip": "mp4", "checkin": "mp4", "wardrobe": "jpg", "payslip": "pdf"}
+EXTENSIONS = {
+    "clip": "mp4",
+    "photo": "jpg",
+    "film": "mp4",
+    "checkin": "mp4",
+    "wardrobe": "jpg",
+    "payslip": "pdf",
+}
 
 
 class Services:
@@ -37,6 +44,8 @@ class Services:
         self.web_url = env.get("WEB_URL", "http://localhost:3000").rstrip("/")
         self.has_service_key = bool(env.get("SUPABASE_SERVICE_ROLE_KEY"))
         self._read_at = float("-inf")
+        # One short recording per voice, kept while the server runs.
+        self.voice_samples: dict[str, str] = {}
 
     async def refresh(self, force: bool = False) -> None:
         """Pick up provider changes within 30 seconds, keeping the last good ones on failure."""
@@ -60,9 +69,13 @@ class Services:
             raise
 
     async def record_ai(self, person: Person, kind: str, written: Written) -> None:
-        """Note what a request cost. A failure here must not lose the person's answer."""
+        """Note what a request cost."""
+        await self.record_cost(person.id, kind, written)
+
+    async def record_cost(self, owner: str, kind: str, written: Written) -> None:
+        """Note what someone's request cost. A failure here must not lose their answer."""
         row = {
-            "user_id": person.id,
+            "user_id": owner,
             "kind": kind,
             "model": written.model,
             "input_tokens": written.input_tokens,
@@ -75,10 +88,14 @@ class Services:
             log.warning("AI cost was not recorded: %s", type(error).__name__)
 
     async def new_file(self, person: Person, kind: str) -> str:
-        """Register a file to this person under a random key that reveals nobody."""
+        """Register a file to this person."""
+        return await self.add_file(person.id, kind)
+
+    async def add_file(self, owner: str, kind: str) -> str:
+        """Register a file to its owner under a random key that reveals nobody."""
         key = f"{kind}/{uuid4().hex}.{EXTENSIONS[kind]}"
         # Written by the server, because people must not be able to claim other keys.
-        await self.supabase.add(None, "files", {"key": key, "owner_id": person.id, "kind": kind})
+        await self.supabase.add(None, "files", {"key": key, "owner_id": owner, "kind": kind})
         return key
 
     async def own_file(self, person: Person, key: str, kind: str) -> bytes:
@@ -93,6 +110,10 @@ class Services:
         )
         if not found:
             raise HTTPException(404, "We could not find that file")
+        return await self.read_file(key)
+
+    async def read_file(self, key: str) -> bytes:
+        """Fetch a stored file, once something else has checked whose it is."""
 
         async def fetch(store: FilesPort) -> bytes:
             return await store.read(key)

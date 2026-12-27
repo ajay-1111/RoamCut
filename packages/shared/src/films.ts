@@ -1,0 +1,79 @@
+// RoamCut. Author: Ajay Reddy Gopu
+/** How films are timed and priced. The API measures again; this is what people see first. */
+
+export type FilmFormat = 'REEL' | 'VLOG';
+export type Tier = 'FREE' | 'TRIP_PASS' | 'STARTER' | 'CREATOR' | 'STUDIO';
+export type Plan = {
+  monthly_minor?: number; yearly_minor?: number; price_minor?: number; days?: number;
+  reels: number; reel_seconds: number; vlogs: number; vlog_seconds: number; previews: number; height: number;
+};
+export type Extra = { name: string; format: FilmFormat; count: number; seconds: number; price_minor: number };
+/** The `plans.matrix` setting, which decides every price and limit. */
+export type PlanMatrix = {
+  currency: string; phone_checkout: boolean; preview_seconds: number; retakes: number; keep_days: number; extra_days: number;
+  plans: Record<Tier, Plan>; extras: Record<string, Extra>;
+};
+export const planNames: Record<Tier, string> = { FREE: 'Free', TRIP_PASS: 'Trip Pass', STARTER: 'Starter', CREATOR: 'Creator', STUDIO: 'Studio' };
+
+// The same numbers as apps/api/src/roamcut_api/core/films.py. A test compares them.
+export const pace = { lettersASecond: 14.5, lead: 0.15, gap: 0.3, tail: 0.35 };
+
+/** How long a scene lasts: its picture or its words, whichever is longer. */
+export function sceneLength(seconds: number, lines: { text: string }[]): number {
+  const said = lines.filter((l) => l.text.trim());
+  if (!said.length) return seconds;
+  const spoken = said.reduce((sum, l) => sum + l.text.trim().length / pace.lettersASecond, 0) + pace.lead + pace.gap * (said.length - 1);
+  return Math.max(seconds, spoken + pace.tail);
+}
+
+/** Writes seconds as "45 seconds" or "4 minutes". */
+export function sayLength(seconds: number): string {
+  if (seconds < 60 || seconds % 60) return seconds < 120 ? `${seconds} seconds` : `${Math.floor(seconds / 60)} min ${seconds % 60} s`;
+  return seconds === 60 ? '1 minute' : `${seconds / 60} minutes`;
+}
+
+/** What a plan includes, in the order people compare it. */
+export function planPoints(plan: Plan): string[] {
+  const per = plan.days ? '' : ' a month';
+  return [
+    `${plan.reels} reels${per}, up to ${sayLength(plan.reel_seconds)} each`,
+    plan.vlogs ? `${plan.vlogs} vlog${plan.vlogs > 1 ? 's' : ''}${per}, up to ${sayLength(plan.vlog_seconds)}${plan.vlogs > 1 ? ' each' : ''}` : 'No vlogs',
+    `${plan.previews} free previews${per}`,
+    plan.height >= 1080 ? 'Full HD' : 'HD',
+  ];
+}
+
+/** Splits a script into sentences, noting who speaks when a row starts like "Maya: ". */
+function sentences(script: string): { who: string; text: string }[] {
+  const found: { who: string; text: string }[] = [];
+  let who = '';
+  for (const row of script.split('\n').map((r) => r.trim()).filter(Boolean)) {
+    const named = /^([\p{L}\p{M}][\p{L}\p{M} .'-]{0,19}):\s+(.+)$/u.exec(row);
+    if (named) who = named[1]!.trim();
+    for (const text of (named ? named[2]! : row).match(/[^.!?।]+[.!?।]*["'”’)]*\s*/gu) ?? []) {
+      if (/[\p{L}\p{N}]/u.test(text)) found.push({ who, text: text.trim() });
+    }
+  }
+  return found;
+}
+
+/** Shares a script across scenes in order, giving longer scenes more of it. */
+export function shareScript(script: string, sceneSeconds: number[]): { who: string; text: string }[][] {
+  const scenes: { who: string; text: string }[][] = sceneSeconds.map(() => []);
+  const all = sentences(script);
+  const letters = all.reduce((sum, s) => sum + s.text.length, 0);
+  const total = sceneSeconds.reduce((sum, s) => sum + s, 0);
+  if (!letters || !total) return scenes;
+  const ends = sceneSeconds.map((_, i) => sceneSeconds.slice(0, i + 1).reduce((sum, s) => sum + s, 0) / total);
+  let read = 0;
+  for (const one of all) {
+    // A sentence belongs to the scene that is showing at its middle.
+    const middle = (read + one.text.length / 2) / letters;
+    const scene = scenes[Math.max(ends.findIndex((end) => middle <= end + 1e-9), 0)]!;
+    const last = scene.at(-1);
+    if (last && last.who === one.who && last.text.length + one.text.length < 950) last.text += ` ${one.text}`;
+    else scene.push({ ...one });
+    read += one.text.length;
+  }
+  return scenes;
+}

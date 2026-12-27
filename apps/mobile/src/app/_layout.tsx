@@ -32,7 +32,7 @@ function Routes() {
     <Stack screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
       <Stack.Protected guard={ready}>
         <Stack.Screen name="(tabs)" />
-        {['edit', 'quiz', 'inbox', 'ticket/[id]', 'report', 'script', 'studio', 'outfits', 'passes', 'family', 'plan', 'account'].map((name) => <Stack.Screen key={name} name={name} />)}
+        {['edit', 'film', 'quiz', 'inbox', 'ticket/[id]', 'report', 'script', 'studio', 'outfits', 'passes', 'family', 'plan', 'account'].map((name) => <Stack.Screen key={name} name={name} />)}
       </Stack.Protected>
       <Stack.Protected guard={ready && age >= 18}>
         {['post', 'deals', 'deal/[id]', 'contract', 'kit'].map((name) => <Stack.Screen key={name} name={name} />)}

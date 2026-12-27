@@ -2,31 +2,23 @@
 """Clip editors."""
 
 import asyncio
-import json
 import tempfile
 import textwrap
 from pathlib import Path
 
 import httpx
 
+from roamcut_api.providers.ffmpeg import FONT, Ffmpeg
 from roamcut_api.providers.ports import Cut, Settings
-from roamcut_api.shared.errors import ProviderNotReady, ProviderRejected
-
-FONT = Path(__file__).parent.parent / "assets" / "InstrumentSans_600SemiBold.ttf"
+from roamcut_api.shared.errors import ProviderRejected
 
 
-class FfmpegVideo:
-    """FFmpeg on our own server. Its phone version is no longer maintained."""
+class FfmpegVideo(Ffmpeg):
+    """Edits one clip at a time."""
 
     def __init__(self, settings: Settings, client: httpx.AsyncClient) -> None:
-        self._ffmpeg = settings.values["ffmpeg"]
-        self._ffprobe = settings.values["ffprobe"]
-        self._seconds_allowed = float(settings.values["timeout_seconds"])
+        super().__init__(settings, client)
         self._widest = int(settings.values["max_width"])
-
-    async def check(self) -> None:
-        """Ask FFmpeg for its version."""
-        await self._run(self._ffmpeg, "-version")
 
     async def seconds(self, video: bytes) -> float:
         """Measure a clip instead of trusting what the phone said."""
@@ -81,47 +73,3 @@ class FfmpegVideo:
             return ("-filter_complex", f"[1:a]volume=0.7,{ending}[a]", "-map", "[a]")
         both = "[0:a:0][m]amix=inputs=2:duration=longest:normalize=0,alimiter=limit=0.95"
         return ("-filter_complex", f"[1:a]volume=0.28[m];{both},{ending}[a]", "-map", "[a]")
-
-    async def _has_sound(self, source: Path) -> bool:
-        """Say whether a clip has any sound to keep."""
-        # fmt: off
-        found = await self._run(
-            self._ffprobe, "-v", "error", "-protocol_whitelist", "file", "-select_streams", "a",
-            "-show_entries", "stream=index", "-of", "csv=p=0", str(source),
-        )
-        # fmt: on
-        return bool(found.strip())
-
-    async def _length(self, source: Path) -> float:
-        """Read a file's length, which also proves it is a video."""
-        # fmt: off
-        report = json.loads(await self._run(
-            self._ffprobe, "-v", "error", "-protocol_whitelist", "file", "-select_streams", "v:0",
-            "-show_entries", "stream=codec_type:format=duration", "-of", "json", str(source),
-        ))
-        # fmt: on
-        try:
-            report["streams"][0]
-            return float(report["format"]["duration"])
-        except (KeyError, IndexError, ValueError) as error:
-            raise ProviderRejected("That file is not a video") from error
-
-    async def _run(self, *command: str) -> bytes:
-        """Run one program without a shell, stopping it if it takes too long."""
-        try:
-            process = await asyncio.create_subprocess_exec(
-                *command,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE,
-            )
-        except FileNotFoundError as error:
-            raise ProviderNotReady("FFmpeg is not installed on the server") from error
-        try:
-            output, _ = await asyncio.wait_for(process.communicate(), self._seconds_allowed)
-        except TimeoutError as error:
-            process.kill()
-            await process.wait()
-            raise ProviderRejected("The clip took too long to edit") from error
-        if process.returncode:
-            raise ProviderRejected("That file could not be read as a video")
-        return output

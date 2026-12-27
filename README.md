@@ -12,7 +12,7 @@ For travellers, and for small, medium and big content creators: find the spot, f
 ![FastAPI](https://img.shields.io/badge/FastAPI-Python-1f5fbf)
 ![Supabase](https://img.shields.io/badge/Supabase-Postgres-2f8fd8)
 
-![Five phone screens: home, the live map, a pass with its QR code, your studio and splitting a bill](docs/screenshots/phone.png)
+![Five phone screens: home, the live map, the film maker, your studio and splitting a bill](docs/screenshots/phone.png)
 
 </div>
 
@@ -25,6 +25,7 @@ For travellers, and for small, medium and big content creators: find the spot, f
 | Area | What you can do |
 | --- | --- |
 | **Film** | Spot a landmark and get a short script from credited facts, a framing tip and the light right now. Trim, caption, add one of RoamCut's own beats and cut in time |
+| **Reels and vlogs** | Join clips and photos into a 1-minute reel or a 7-minute vlog. Google voices read your script, one narrator or a whole cast, in 10 languages |
 | **Live map** | See clips that vanish after 12 hours and passes from places nearby. Posts start anonymous and 30 minutes late |
 | **Creators** | Keep scripts and clips in a studio, share a media kit with checked YouTube and Instagram numbers, apply for paid deals, and check a contract for costly clauses |
 | **Bills** | Scan a receipt, convert the currency, split it, and send each friend a payment link |
@@ -42,7 +43,22 @@ For travellers, and for small, medium and big content creators: find the spot, f
 | **Partners** | Passes and creator briefs, door scanning, results from map to door, and creator payments |
 | **Everyone** | Plans, two-step sign-in, payment links and media kits |
 
-The database has 37 tables, each with its own access rules, plus an audit log nobody can edit.
+### Plans
+
+Every price and limit is one setting, `plans.matrix`, which an administrator can change at any time.
+
+| Plan | Price | Reels a month | Vlogs a month |
+| --- | --- | --- | --- |
+| Free | £0 | 3, up to 15 seconds | None |
+| Trip Pass | £2.99 for 14 days | 5, up to 1 minute | 1, up to 3 minutes |
+| Starter | £1.99 a month | 5, up to 30 seconds | None |
+| Creator | £4.99 a month | 10, up to 1 minute | 1, up to 4 minutes |
+| Studio | £8.99 a month | 15, up to 1 minute | 2, up to 7 minutes |
+
+Everyone can preview the first 10 seconds of any film for free. Members can add five reels for £1.49 or
+a vlog for 99p. A year costs ten months, and changes to a finished film are free twice.
+
+The database has 41 tables, each with its own access rules, plus an audit log nobody can edit.
 
 ![The console overview](docs/screenshots/console.png)
 
@@ -175,7 +191,8 @@ npm run dev:mobile
 ```
 
 The console opens at http://localhost:3000. Clip editing needs [FFmpeg](https://ffmpeg.org) where the
-API runs. Keep `RUN_JOBS=1` on at least one API server: it sends messages and deletes expired clips.
+API runs. Keep `RUN_JOBS=1` on at least one API server: it makes films, sends
+messages and deletes expired clips. Two processor cores make a 1-minute reel in about 35 seconds.
 
 **6. Take payments.** In Stripe, turn on Connect with Express accounts. Point a webhook at
 `https://YOUR-API/v1/webhooks/stripe` for `checkout.session.completed`,
@@ -222,6 +239,8 @@ merges only when all checks pass. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 **Providers**
 
+- Turn on Google's Text-to-Speech API and put its key in `GOOGLE_TTS_API_KEY`. Restrict that key to
+  this one API.
 - Get a YouTube Data API key, and Meta's approval for Instagram's Business Discovery, for checked
   follower counts. TikTok numbers are typed in, and the page says so.
 - Move Open-Meteo to its commercial address; the free one is for non-commercial use.

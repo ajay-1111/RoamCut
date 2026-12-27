@@ -98,7 +98,7 @@ test('every public table has RLS on, and only the closed tables have no policy',
     assert.deepEqual(off, []);
     const bare = await q(`select tablename from pg_tables t where schemaname = 'public'
       and not exists (select 1 from pg_policies p where p.schemaname = 'public' and p.tablename = t.tablename)`);
-    assert.deepEqual(bare.map((r) => r.tablename).sort(), ['activity_days', 'blocks', 'campaign_views', 'checkin_reports', 'employee_pii', 'family_codes']);
+    assert.deepEqual(bare.map((r) => r.tablename).sort(), ['activity_days', 'blocks', 'campaign_views', 'checkin_reports', 'employee_pii', 'ended_subscriptions', 'family_codes']);
   }));
 
 test('only the intended functions and tables are open to clients', () =>
@@ -109,7 +109,7 @@ test('only the intended functions and tables are open to clients', () =>
     assert.deepEqual(fns.map((r) => r.proname),
       ['acknowledge_notification', 'answer_application', 'apply_to_deal', 'bill_share',
         'can_use_location', 'check_second_step', 'claim_pass', 'consume_ai_request', 'create_family_code', 'deliver_deal',
-        'drop_push_token', 'executive_days', 'executive_now', 'export_my_data', 'find_people',
+        'drop_push_token', 'executive_days', 'executive_now', 'export_my_data', 'film_allowance', 'find_people',
         'get_employee_pii', 'join_family', 'live_checkins', 'live_offers', 'mark_active',
         'mark_notification_read', 'media_kit', 'my_team', 'open_deals', 'partner_applicants', 'partner_report',
         'record_offer_views', 'redeem_pass', 'report_checkin', 'save_push_token', 'set_birth_date', 'set_employee_pii',
@@ -126,7 +126,7 @@ test('signed-out visitors see public config only', () =>
   scenario(async ({ as, q, denied }) => {
     await as(null);
     const keys = (await q('select key from public.system_configs')).map((r) => r.key).sort();
-    assert.deepEqual(keys, ['ai.free_tier_daily_requests', 'ai.paid_daily_requests', 'auth.providers', 'features.flags', 'map.style', 'pricing.b2c']);
+    assert.deepEqual(keys, ['ai.free_tier_daily_requests', 'ai.paid_daily_requests', 'auth.providers', 'features.flags', 'map.style', 'plans.matrix']);
     await denied('select * from public.profiles');
   }));
 
@@ -143,7 +143,7 @@ test('users see only their own profile and cannot raise their role or tier', () 
     assert.equal(await changed(`update public.profiles set display_name = 'Al' where id = '${U.alice}'`), 1);
     assert.equal(await changed(`update public.profiles set display_name = 'x' where id = '${U.bob}'`), 0);
     await denied(`update public.profiles set role = 'SUPER_ADMIN' where id = '${U.alice}'`);
-    await denied(`update public.profiles set tier = 'PRO' where id = '${U.alice}'`);
+    await denied(`update public.profiles set tier = 'STUDIO' where id = '${U.alice}'`);
   }));
 
 test('SUPER_ADMIN can change roles and it is audited', () =>
@@ -549,33 +549,140 @@ test('a paid pass unlocks only when the money arrives, and is refunded cleanly',
     assert.equal((await q('select status from public.passes'))[0].status, 'CANCELLED');
   }));
 
-test('plans: prices come from settings, Pro renews and ends, a Trip Pass runs out', () =>
+test('plans: prices come from settings, upgrades credit unused time, and a Trip Pass runs out', () =>
   scenario(async ({ as, server, q, denied }) => {
+    const buy = (item) => `select public.start_payment('PLAN', null, '${item}') as pay`;
+    const settle = async (pay, sub) => {
+      await server();
+      await q(`update public.payments set provider = 'stripe', provider_id = $2 where id = $1`, [pay, `cs_${sub}`]);
+      await q('select public.settle_payment($1, $2)', [pay, sub]);
+      await as(U.alice);
+    };
     await as(U.alice);
-    const [{ pay }] = await q(`select public.start_payment('PRO') as pay`);
-    assert.equal(Number((await q('select amount_minor from public.payments'))[0].amount_minor), 799);
-    await server();
-    await q(`update public.payments set provider = 'stripe', provider_id = 'cs_1'`);
-    await q(`select public.settle_payment($1, 'sub_1')`, [pay]);
-    await as(U.alice);
-    assert.equal((await q('select tier from public.profiles'))[0].tier, 'PRO');
+    await denied(buy('FREE:MONTHLY'), /Choose a plan/);
+    await denied(buy('STUDIO'), /Choose a plan/);
+    await denied(`select public.start_payment('EXTRA', null, 'VLOG_1')`, /people with a plan/);
+    const [{ pay }] = await q(buy('STARTER:MONTHLY'));
+    assert.equal(Number((await q('select amount_minor from public.payments'))[0].amount_minor), 199);
+    await settle(pay, 'sub_1');
+    assert.equal((await q('select tier from public.profiles'))[0].tier, 'STARTER');
     assert.equal((await q('select public.consume_ai_request() as n'))[0].n, 99);
-    await denied(`select public.start_payment('PRO')`, /already have Pro/);
-    await denied(`select public.start_payment('TRIP_PASS')`, /already includes/);
+    await denied(buy('STARTER:MONTHLY'), /already have/);
+    await denied(`select public.start_payment('TRIP_PASS')`, /without a plan/);
+
+    // Nothing of the first month is used yet, so all of it comes off the upgrade.
+    const [{ pay: up }] = await q(buy('CREATOR:MONTHLY'));
+    const [row] = await q('select amount_minor::int, renews_minor::int from public.payments where id = $1', [up]);
+    assert.deepEqual(row, { amount_minor: 300, renews_minor: 499 });
+    await settle(up, 'sub_2');
+    assert.equal((await q('select tier from public.profiles'))[0].tier, 'CREATOR');
+    await denied(buy('STARTER:YEARLY'), /Stop your plan/);
     await server();
-    for (let i = 0; i < 2; i += 1) await q(`select public.renew_subscription('sub_1', 'in_1', 799, 'gbp')`);
-    assert.equal((await q(`select id from public.payments where status = 'PAID'`)).length, 2, 'a repeated event counts once');
+    assert.deepEqual((await q('select subscription_id from public.ended_subscriptions')).map((r) => r.subscription_id), ['sub_1']);
     await q(`select public.end_subscription('sub_1')`);
+    assert.equal((await q('select active from public.subscriptions'))[0].active, true, 'the new plan carries on');
+
+    for (let i = 0; i < 2; i += 1) await q(`select public.renew_subscription('sub_2', 'in_1', 499, 'gbp')`);
+    assert.equal((await q(`select id from public.payments where status = 'PAID'`)).length, 3, 'a repeated event counts once');
+    await q(`select public.end_subscription('sub_2')`);
     await q(`update public.profiles set tier_expires_at = now() - interval '1 minute' where id = '${U.alice}'`);
     await as(U.alice);
     assert.equal((await q('select public.consume_ai_request() as n'))[0].n, 8, 'back on the free allowance');
     const [{ pay: trip }] = await q(`select public.start_payment('TRIP_PASS') as pay`);
-    await server();
-    await q('select public.settle_payment($1)', [trip]);
+    await settle(trip, null);
     const [p] = await q(`select tier, tier_expires_at > now() + interval '13 days' as ok from public.profiles where id = '${U.alice}'`);
     assert.deepEqual(p, { tier: 'TRIP_PASS', ok: true });
     await as(U.child);
-    await denied(`select public.start_payment('PRO')`, /under 16s/);
+    await denied(buy('STUDIO:YEARLY'), /under 16s/);
+  }));
+
+test('a yearly plan lasts a year, and credit never exceeds the new price', () =>
+  scenario(async ({ as, server, q, denied }) => {
+    await as(U.alice);
+    const [{ pay }] = await q(`select public.start_payment('PLAN', null, 'STARTER:YEARLY') as pay`);
+    await server();
+    await q(`update public.payments set provider = 'stripe', provider_id = 'cs_1'`);
+    await q(`select public.settle_payment($1, 'sub_1')`, [pay]);
+    await as(U.alice);
+    assert.equal((await q(`select tier_expires_at > now() + interval '1 year' as ok from public.profiles`))[0].ok, true);
+    await denied(`select public.start_payment('PLAN', null, 'CREATOR:MONTHLY')`, /Choose the yearly price/);
+    await q(`select public.start_payment('PLAN', null, 'CREATOR:YEARLY')`);
+    assert.equal(Number((await q(`select amount_minor from public.payments where status = 'PENDING'`))[0].amount_minor), 3000);
+  }));
+
+test('films: limits follow the plan, extras fill in, and a failure costs nothing', () =>
+  scenario(async ({ as, server, q, denied }) => {
+    const make = (seconds, { film = null, kind = 'REEL', preview = false } = {}) =>
+      `select public.queue_film('${U.alice}', ${film ? `'${film}'` : 'null'}, 'Trip', '${kind}', '{"scenes": [{"key": "clip/a.mp4"}]}', ${seconds}, ${preview}) as id`;
+    const done = async (film, trouble = null) => {
+      await q('select * from public.claim_film()');
+      await q('select public.finish_film($1, $2, 9.5, $3)', [film, trouble ? null : 'film/x.mp4', trouble]);
+    };
+    const left = async () => {
+      await as(U.alice);
+      const [row] = await q('select reels_left, vlogs_left, previews_left, extra_vlogs from public.film_allowance()');
+      await server();
+      return row;
+    };
+    await as(U.alice);
+    await denied(make(10));
+    await denied(`insert into public.films (owner_id, title, format, design, preview) values ('${U.alice}', 'x', 'REEL', '{}', false)`);
+    await server();
+    const [{ id: preview }] = await q(make(200, { kind: 'VLOG', preview: true }));
+    await done(preview);
+    assert.deepEqual(await left(), { reels_left: 3, vlogs_left: 0, previews_left: 9, extra_vlogs: 0 });
+    await denied(make(15.5), /up to 15 seconds/);
+    await denied(make(60, { kind: 'VLOG' }), /not part of your plan/);
+
+    const [{ id: first }] = await q(make(12));
+    await denied(make(12, { film: first }), /still being made/);
+    await done(first, 'A clip could not be read.');
+    assert.equal((await left()).reels_left, 3, 'a failure gives the reel back');
+    await q(make(12, { film: first }));
+    await done(first);
+    for (let i = 0; i < 2; i += 1) { await q(make(14, { film: first })); await done(first); }
+    assert.equal((await left()).reels_left, 2, 'changes to a finished film are included');
+    await q(make(14, { film: first }));
+    await done(first);
+    assert.equal((await left()).reels_left, 1, 'a fourth version counts as another reel');
+    const [{ id: last }] = await q(make(5));
+    await done(last);
+    await denied(make(5), /all the reels/);
+    await as(U.alice);
+    assert.equal((await q('select id from public.films')).length, 3);
+    await q('delete from public.films');
+    assert.equal((await left()).reels_left, 0, 'deleting a film does not refill the plan');
+
+    await q(`update public.profiles set tier = 'STUDIO', plan_started_at = now() where id = '${U.alice}'`);
+    assert.equal((await left()).vlogs_left, 2);
+    for (let i = 0; i < 2; i += 1) { const [{ id: v }] = await q(make(420, { kind: 'VLOG' })); await done(v); }
+    await denied(make(420, { kind: 'VLOG' }), /all the vlogs/);
+    await as(U.alice);
+    const [{ pay }] = await q(`select public.start_payment('EXTRA', null, 'VLOG_1') as pay`);
+    await server();
+    await q('select public.settle_payment($1)', [pay]);
+    assert.equal((await left()).extra_vlogs, 1);
+    await q(make(420, { kind: 'VLOG' }));
+    assert.equal((await left()).extra_vlogs, 0);
+    await as(U.bob);
+    assert.equal((await q('select id from public.films')).length, 0);
+  }));
+
+test('allowances refill every month, and clips in a film are kept', () =>
+  scenario(async ({ server, q, as }) => {
+    await server();
+    await q(`update public.profiles set tier = 'STUDIO', plan_started_at = now() - interval '5 weeks' where id = '${U.alice}'`);
+    await q(`insert into public.film_uses (owner_id, format, paid_by, created_at) values
+      ('${U.alice}', 'VLOG', 'PLAN', now() - interval '20 days'), ('${U.alice}', 'VLOG', 'PLAN', now())`);
+    await as(U.alice);
+    assert.equal((await q('select vlogs_left from public.film_allowance()'))[0].vlogs_left, 1);
+    await server();
+    await q(`insert into public.files (key, owner_id, kind, created_at) values
+      ('clip/used.mp4', '${U.alice}', 'clip', now() - interval '5 days'), ('clip/spare.mp4', '${U.alice}', 'clip', now() - interval '5 days'),
+      ('film/old.mp4', '${U.alice}', 'film', now() - interval '31 days')`);
+    await q(`insert into public.films (owner_id, title, format, design, preview, film_key)
+      values ('${U.alice}', 'x', 'REEL', '{"scenes": [{"key": "clip/used.mp4"}]}', false, 'film/old.mp4')`);
+    assert.deepEqual((await q('select * from public.unused_files() k')).map((r) => r.k).sort(), ['clip/spare.mp4', 'film/old.mp4']);
   }));
 
 test('a friend pays a bill share from a link and sees nothing else', () =>
@@ -775,7 +882,7 @@ test('executive figures count only RoamCut income and are closed to everyone els
   scenario(async ({ as, server, q, denied }) => {
     await server();
     await q(`insert into public.payments (purpose, subject_id, description, amount_minor, fee_minor, currency, status, paid_at) values
-      ('PRO', '${U.alice}', 'Pro', 799, 0, 'GBP', 'PAID', now()),
+      ('PLAN', '${U.alice}', 'Creator', 799, 0, 'GBP', 'PAID', now()),
       ('DEAL', '${U.alice}', 'Deal', 15000, 1500, 'GBP', 'PAID', now()),
       ('BILL_SHARE', '${U.alice}', 'Dinner', 900, 0, 'GBP', 'PAID', now())`);
     for (const who of [U.alice, U.hr, U.agent, U.partner]) {

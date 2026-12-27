@@ -4,8 +4,8 @@
 import asyncio
 from typing import Any
 
-from roamcut_api.providers.ports import Channel, EmailPort, PushPort, SocialPort
-from roamcut_api.shared.errors import ProviderError
+from roamcut_api.providers.ports import Channel, EmailPort, PaymentsPort, PushPort, SocialPort
+from roamcut_api.shared.errors import ProviderError, ProviderRejected
 from roamcut_api.web.routes.kit import NETWORKS, Network, save_channel
 from roamcut_api.web.services import Services, log
 
@@ -35,6 +35,7 @@ async def run_once(services: Services) -> None:
     await services.supabase.rpc(None, "purge_expired_checkins")
     await _delete_unused_files(services)
     await services.supabase.rpc(None, "raise_alerts")
+    await _stop_replaced_plans(services)
     for network in NETWORKS:
         await _refresh_channels(services, network)
 
@@ -93,6 +94,19 @@ async def _refresh_channels(services: Services, network: Network) -> None:
         return
     for row in due:
         await save_channel(services, row["user_id"], network, found.get(row["channel_id"]))
+
+
+async def _stop_replaced_plans(services: Services) -> None:
+    """End subscriptions that an upgrade replaced, so nobody pays for two plans."""
+    for plan in await services.supabase.read(None, "ended_subscriptions", select="*"):
+        provider: PaymentsPort = services.registry.build("payments", plan["provider"])
+        try:
+            await provider.cancel(plan["subscription_id"], at_once=True)
+        except ProviderRejected as error:
+            # The provider no longer has it, so there is nothing left to stop.
+            log.warning("An old plan was already gone: %s", error)
+        found = {"subscription_id": f"eq.{plan['subscription_id']}"}
+        await services.supabase.remove(None, "ended_subscriptions", **found)
 
 
 async def _delete_unused_files(services: Services) -> None:

@@ -38,7 +38,7 @@ class ScriptRequest(BaseModel):
 class UploadRequest(BaseModel):
     """What the phone wants to upload."""
 
-    kind: Literal["clip", "wardrobe"]
+    kind: Literal["clip", "photo", "wardrobe"]
 
 
 class CutRequest(BaseModel):

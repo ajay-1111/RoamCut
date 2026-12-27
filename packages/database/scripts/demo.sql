@@ -70,8 +70,8 @@ insert into public.incident_updates (incident_id, author_id, body, new_status, i
   ('00000000-0000-4000-8000-000000000601', '00000000-0000-4000-8000-000000000002', 'The card provider is slow. The backup is ready.', null, true, now() - interval '20 minutes'),
   ('00000000-0000-4000-8000-000000000601', '00000000-0000-4000-8000-000000000002', 'We found the cause and are switching provider.', 'IDENTIFIED', false, now() - interval '10 minutes');
 
-insert into public.payments (purpose, payer_id, subject_id, description, amount_minor, fee_minor, currency, status, provider, provider_id, created_at, paid_at)
-  select case when n % 4 = 0 then 'DEAL' when n % 3 = 0 then 'TRIP_PASS' else 'PRO' end::public.payment_purpose, p.id, p.id, 'Sample', case when n % 4 = 0 then 15000 when n % 3 = 0 then 399 else 799 end,
+insert into public.payments (purpose, payer_id, subject_id, item, description, amount_minor, fee_minor, currency, status, provider, provider_id, created_at, paid_at)
+  select case when n % 4 = 0 then 'DEAL' when n % 3 = 0 then 'TRIP_PASS' else 'PLAN' end::public.payment_purpose, p.id, p.id, null, 'Sample', case when n % 4 = 0 then 15000 when n % 3 = 0 then 299 when n % 5 = 0 then 899 when n % 2 = 0 then 499 else 199 end,
          case when n % 4 = 0 then 1500 else 0 end, 'GBP', 'PAID', 'stripe', 'demo_' || n, now() - n * interval '7 hours', now() - n * interval '7 hours'
   from generate_series(1, 90) n join lateral (select id from public.profiles where display_name = 'Person ' || n) p on true;
 insert into public.activity_days (user_id, day)

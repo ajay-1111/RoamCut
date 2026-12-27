@@ -10,14 +10,18 @@ import { saveSetting } from './actions';
 
 // Plain names for each setting. One without a name still appears, under its own key.
 const NAMES: Record<string, string> = {
-  'features.flags': 'Features', 'pricing.b2c': 'Plans and prices', 'payments.platform_fee_percent': 'Partner fee',
+  'features.flags': 'Features', 'plans.matrix': 'Plans, prices and limits', 'payments.platform_fee_percent': 'Partner fee',
   'ai.free_tier_daily_requests': 'AI requests a day, free', 'ai.paid_daily_requests': 'AI requests a day, paid', 'ai.minimum_age': 'Youngest age for AI',
   'alerts.ai_daily_usd': 'AI spend alert', 'support.sla_minutes': 'Support deadlines', 'security.require_mfa_for_staff': 'Two-step sign-in for staff',
   'payroll.rules': 'Payroll rules', 'notifications.templates': 'Messages', 'auth.providers': 'Extra sign-in buttons', 'map.style': 'Map',
 };
 const FIELDS: Record<string, string> = {
   spot_camera: 'Camera and scripts', vibe_map: 'Live map', split_wallet: 'Bill splitting', wardrobe: 'Outfits', creator_deals: 'Brand deals',
-  pro_monthly_minor: 'Pro a month, in pence', trip_pass_minor: 'Trip Pass, in pence', trip_pass_days: 'Trip Pass, in days', phone_checkout: 'Sell plans inside the phone app', currency: 'Currency',
+  monthly_minor: 'Price a month, in pence', yearly_minor: 'Price a year, in pence', price_minor: 'Price, in pence', days: 'Lasts, in days',
+  reels: 'Reels', reel_seconds: 'Longest reel, seconds', vlogs: 'Vlogs', vlog_seconds: 'Longest vlog, seconds', previews: 'Free previews', height: 'Picture height, 720 or 1080',
+  preview_seconds: 'Free opening, in seconds', retakes: 'Times one film can be made', keep_days: 'Days to keep films', extra_days: 'Days an extra lasts',
+  plans: 'Plans', extras: 'Extras', count: 'How many', seconds: 'Longest, in seconds', format: 'Kind, REEL or VLOG', name: 'Name', FREE: 'Free', TRIP_PASS: 'Trip Pass', STARTER: 'Starter', CREATOR: 'Creator', STUDIO: 'Studio',
+  phone_checkout: 'Sell plans inside the phone app', currency: 'Currency',
   P1: 'P1 critical, minutes', P2: 'P2 high, minutes', P3: 'P3 normal, minutes', P4: 'P4 low, minutes',
   title: 'Title', body: 'Message', channels: 'Sent by', confirm: 'Ask people to confirm', off: 'Off',
   timezone: 'Time zone', overtime_multiplier: 'Overtime rate, times normal pay', weekly_hours: 'Hours in a working week', paid_kinds: 'Hours that are paid',
@@ -66,7 +70,7 @@ export async function SettingsView() {
       <div className="grid items-start gap-4 xl:grid-cols-2">
         {rows.map((row) => {
           const group = row.value !== null && typeof row.value === 'object' && !Array.isArray(row.value);
-          const big = row.key === 'notifications.templates' || row.key === 'payroll.rules';
+          const big = ['notifications.templates', 'payroll.rules', 'plans.matrix'].includes(row.key);
           return (
             <details key={row.key} open={!big} className={`rounded-lg border p-5 sm:p-6 ${big ? 'xl:col-span-2' : ''}`}>
               <summary className="cursor-pointer text-xl font-medium">{NAMES[row.key] ?? row.key}</summary>

@@ -38,8 +38,10 @@ class ReceiptRequest(BaseModel):
 class PaymentRequest(BaseModel):
     """What someone wants to buy. The database decides the price."""
 
-    purpose: Literal["PRO", "TRIP_PASS", "FAST_PASS", "DEAL"]
+    purpose: Literal["PLAN", "TRIP_PASS", "EXTRA", "FAST_PASS", "DEAL"]
     subject_id: UUID | None = None
+    # For a plan or an extra, such as CREATOR:YEARLY or VLOG_1.
+    item: str | None = Field(default=None, pattern="^[A-Z0-9_]{1,20}(:[A-Z]{1,10})?$")
 
 
 @router.post("/v1/bills/split")
@@ -73,8 +75,12 @@ async def rate(
 
 @router.post("/v1/payments")
 async def pay(body: PaymentRequest, person: PersonDep, services: ServicesDep) -> dict[str, str]:
-    """Open a payment page for a plan, a pass or a finished deal."""
-    details = {"what": body.purpose, "subject": str(body.subject_id) if body.subject_id else None}
+    """Open a payment page for a plan, an extra, a pass or a finished deal."""
+    details = {
+        "what": body.purpose,
+        "subject": str(body.subject_id) if body.subject_id else None,
+        "chosen": body.item,
+    }
     payment = await services.supabase.rpc(person, "start_payment", details)
     return {"url": await _open_page(services, payment)}
 
@@ -97,7 +103,7 @@ async def pay_share(token: UUID, services: ServicesDep) -> dict[str, str]:
 
 @router.post("/v1/subscription/cancel")
 async def cancel(person: PersonDep, services: ServicesDep) -> dict[str, str]:
-    """Stop Pro from renewing. The time already paid for stays."""
+    """Stop a plan from renewing. The time already paid for stays."""
     rows = await services.supabase.read(person, "subscriptions", active="is.true", select="*")
     if not rows:
         raise HTTPException(404, "You have no plan to cancel")
@@ -211,11 +217,14 @@ async def _open_page(services: Services, payment_id: str) -> str:
     if payment["page_url"]:
         return str(payment["page_url"])
     pay_to = None
-    if payment["purpose"] not in ("PRO", "TRIP_PASS"):
+    if payment["purpose"] not in ("PLAN", "TRIP_PASS", "EXTRA"):
         account = payment["payee_id"] and await _payout_account(services, payment["payee_id"])
         if not account or not account["ready"]:
             raise HTTPException(409, "The person you are paying has not set up payouts yet")
         pay_to = account["account_id"]
+    renews: Literal["month", "year"] | None = None
+    if payment["purpose"] == "PLAN":
+        renews = "year" if str(payment["item"]).endswith(":YEARLY") else "month"
     page: PaymentPage = await provider.create_page(
         Charge(
             amount_minor=payment["amount_minor"],
@@ -224,7 +233,8 @@ async def _open_page(services: Services, payment_id: str) -> str:
             reference=payment["id"],
             success_url=f"{services.web_url}/done?paid=1",
             cancel_url=f"{services.web_url}/done",
-            monthly=payment["purpose"] == "PRO",
+            renews=renews,
+            renews_minor=payment.get("renews_minor") or 0,
             pay_to=pay_to,
             fee_minor=payment["fee_minor"],
             minutes_open=31 if payment["purpose"] == "FAST_PASS" else None,

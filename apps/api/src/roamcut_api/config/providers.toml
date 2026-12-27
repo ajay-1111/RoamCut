@@ -159,6 +159,51 @@ label = "FFmpeg on the server"
 class = "video:FfmpegVideo"
 settings = { ffmpeg = "ffmpeg", ffprobe = "ffprobe", timeout_seconds = 90, max_width = 1080 }
 
+[jobs.film]
+label = "Reels and vlogs"
+active = "ffmpeg"
+enabled = true
+auto_failover = false
+[jobs.film.options.ffmpeg]
+label = "FFmpeg on the server"
+class = "film:FfmpegFilms"
+# The time allowed for each scene, and for joining them.
+settings = { ffmpeg = "ffmpeg", ffprobe = "ffprobe", timeout_seconds = 900 }
+
+[jobs.voice]
+label = "Voice-overs"
+active = "google"
+enabled = true
+auto_failover = false
+[jobs.voice.options.google]
+label = "Google Text-to-Speech"
+class = "voices:GoogleVoices"
+secrets = { api_key = "GOOGLE_TTS_API_KEY" }
+[jobs.voice.options.google.settings]
+base_url = "https://texttospeech.googleapis.com"
+family = "Chirp3-HD"
+usd_per_million_letters = 30
+[jobs.voice.options.google.settings.people]
+Aoede = "Woman, breezy"
+Kore = "Woman, firm"
+Leda = "Woman, youthful"
+Zephyr = "Woman, bright"
+Charon = "Man, informative"
+Puck = "Man, upbeat"
+Fenrir = "Man, excitable"
+Orus = "Man, steady"
+[jobs.voice.options.google.settings.languages]
+en-GB = { name = "English, UK", sample = "Hello. Today I am taking you somewhere special." }
+en-IN = { name = "English, India", sample = "Hello. Today I am taking you somewhere special." }
+en-US = { name = "English, US", sample = "Hello. Today I am taking you somewhere special." }
+en-AU = { name = "English, Australia", sample = "Hello. Today I am taking you somewhere special." }
+hi-IN = { name = "Hindi", sample = "नमस्ते। आज मैं आपको एक खास जगह ले चलता हूँ।" }
+te-IN = { name = "Telugu", sample = "నమస్కారం. ఈ రోజు మనం ఒక ప్రత్యేకమైన చోటికి వెళ్దాం." }
+ta-IN = { name = "Tamil", sample = "வணக்கம். இன்று நாம் ஒரு சிறப்பான இடத்திற்குப் போகலாம்." }
+es-ES = { name = "Spanish", sample = "Hola. Hoy vamos a un lugar muy especial." }
+fr-FR = { name = "French", sample = "Bonjour. Aujourd'hui, nous allons dans un endroit unique." }
+de-DE = { name = "German", sample = "Hallo. Heute besuchen wir einen ganz besonderen Ort." }
+
 [jobs.push]
 label = "Phone alerts"
 active = "expo"

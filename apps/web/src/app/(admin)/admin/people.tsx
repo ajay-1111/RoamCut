@@ -1,5 +1,6 @@
 // RoamCut. Author: Ajay Reddy Gopu
 import type { UserRole } from '@roamcut/database';
+import { planNames } from '@roamcut/shared';
 import { ActionForm } from '@/components/action-form';
 import { Empty, Select, Table, Tag } from '@/components/parts';
 import { Button } from '@/components/ui/button';
@@ -12,7 +13,6 @@ const ROLES: { role: UserRole; label: string }[] = [
   { role: 'B2C_USER', label: 'App user' }, { role: 'B2B_PARTNER', label: 'Business partner' }, { role: 'SUPPORT_AGENT', label: 'Support agent' },
   { role: 'HR_FINANCE_MANAGER', label: 'HR and finance' }, { role: 'SUPER_ADMIN', label: 'Administrator' },
 ];
-const PLAN = { FREE: 'Free', PRO: 'Pro', TRIP_PASS: 'Trip Pass' };
 
 /** Finds a person and changes what they may do. */
 export async function People({ find }: { find: string }) {
@@ -30,7 +30,7 @@ export async function People({ find }: { find: string }) {
       <ul>
         {data?.map((person) => (
           <li key={person.id} className="grid animate-rise items-center gap-3 border-b py-5 lg:grid-cols-[1fr_auto]">
-            <div className="min-w-0"><p className="truncate text-lg font-medium">{person.display_name ?? 'No name'}</p><p className="truncate text-muted-foreground">{person.email} <Tag>{PLAN[person.tier]}</Tag></p></div>
+            <div className="min-w-0"><p className="truncate text-lg font-medium">{person.display_name ?? 'No name'}</p><p className="truncate text-muted-foreground">{person.email} <Tag>{planNames[person.tier]}</Tag></p></div>
             <ActionForm action={changeRole} className="flex flex-wrap gap-2">
               <input type="hidden" name="record" value={person.id} />
               <Select name="role" aria-label={`Role for ${person.email}`} defaultValue={person.role} className="w-auto">{ROLES.map((r) => <option key={r.role} value={r.role}>{r.label}</option>)}</Select>

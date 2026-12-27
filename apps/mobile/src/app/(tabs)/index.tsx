@@ -13,6 +13,7 @@ import { supabase } from '@/lib/supabase';
 
 type Card = { name: string; about: string; icon: IconName; to: Href; flag?: keyof Settings['flags']; from?: number };
 const CARDS: Record<string, Card> = {
+  film: { name: 'Make a film', about: 'Reels and vlogs with voices', icon: 'play', to: '/film' },
   studio: { name: 'Your studio', about: 'Scripts, clips and earnings', icon: 'film', to: '/studio' },
   script: { name: 'Write a script', about: 'Any topic, checked facts', icon: 'pen', to: '/script' },
   deals: { name: 'Brand deals', about: 'For creators of every size', icon: 'deal', to: '/deals', flag: 'creator_deals', from: 18 },
@@ -22,9 +23,9 @@ const CARDS: Record<string, Card> = {
 };
 // Each person sees what suits them first. Nothing is hidden, only reordered.
 const ORDER = {
-  CREATOR: ['studio', 'script', 'deals', 'map', 'outfits', 'split'],
-  TRAVELLER: ['map', 'split', 'outfits', 'script', 'studio', 'deals'],
-  EXPLORER: ['map', 'split', 'studio', 'script', 'outfits', 'deals'],
+  CREATOR: ['film', 'studio', 'script', 'deals', 'map', 'outfits', 'split'],
+  TRAVELLER: ['map', 'split', 'film', 'outfits', 'script', 'studio', 'deals'],
+  EXPLORER: ['map', 'film', 'split', 'studio', 'script', 'outfits', 'deals'],
 };
 
 /** Home: one big action, then the tools in the order that suits this person. */
