@@ -1,0 +1,46 @@
+// RoamCut. Author: Ajay Reddy Gopu
+import Link from 'next/link';
+import type { ReactNode } from 'react';
+import { signOut } from '@/app/actions';
+import { Button } from '@/components/ui/button';
+import { portalsFor, requirePortal } from '@/lib/auth';
+import { cn } from '@/lib/utils';
+
+/** Page frame: a side menu on wide screens that becomes a scrolling top bar on small ones. */
+export async function PortalShell({ href, children }: { href: string; children: ReactNode }) {
+  const profile = await requirePortal(href);
+  return (
+    <div className="min-h-dvh lg:grid lg:grid-cols-[248px_minmax(0,1fr)]">
+      <header className="soft-fill flex flex-col gap-3 px-4 py-4 lg:sticky lg:top-0 lg:h-dvh lg:gap-6 lg:px-4 lg:py-7">
+        <div className="flex items-center justify-between px-2 lg:px-4">
+          <span className="text-xl font-medium tracking-tight">RoamCut</span>
+          <form action={signOut} className="lg:hidden">
+            <Button variant="outline" size="sm">Sign out</Button>
+          </form>
+        </div>
+        <nav aria-label="Portals" className="-mx-4 flex gap-1.5 overflow-x-auto px-4 lg:mx-0 lg:flex-col lg:px-0">
+          {portalsFor(profile.role).map((portal) => (
+            <Link
+              key={portal.href}
+              href={portal.href}
+              aria-current={portal.href === href ? 'page' : undefined}
+              className={cn(
+                'flex h-12 shrink-0 items-center rounded-full px-5 font-medium transition hover:bg-card/60 active:scale-95',
+                portal.href === href && 'bg-card text-primary hover:bg-card',
+              )}
+            >
+              {portal.label}
+            </Link>
+          ))}
+        </nav>
+        <div className="mt-auto hidden flex-col gap-3 px-2 lg:flex">
+          <span className="truncate px-2 text-muted-foreground">{profile.display_name ?? 'Signed in'}</span>
+          <form action={signOut}>
+            <Button variant="outline" className="w-full">Sign out</Button>
+          </form>
+        </div>
+      </header>
+      <main className="min-w-0 px-4 py-6 sm:px-8 lg:px-10 lg:py-9">{children}</main>
+    </div>
+  );
+}

@@ -1,0 +1,11 @@
+{
+  "about": "Both the app and the API must give these answers. The first person takes odd pennies.",
+  "cases": [
+    { "total_minor": 7308, "rate": "1", "people": 4, "shares": [1827, 1827, 1827, 1827] },
+    { "total_minor": 8400, "rate": "0.87", "people": 5, "shares": [1464, 1461, 1461, 1461, 1461] },
+    { "total_minor": 100, "rate": "1", "people": 3, "shares": [34, 33, 33] },
+    { "total_minor": 2, "rate": "1", "people": 3, "shares": [2, 0, 0] },
+    { "total_minor": 115, "rate": "0.1", "people": 1, "shares": [12] },
+    { "total_minor": 0, "rate": "1.5", "people": 2, "shares": [0, 0] }
+  ]
+}

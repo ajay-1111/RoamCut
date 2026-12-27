@@ -1,0 +1,127 @@
+# RoamCut. Author: Ajay Reddy Gopu
+# Every outside service RoamCut can use. Nothing else in the code names a provider.
+#
+# To switch provider, change `active` here, or use the Connections screen, which
+# stores its choice in the database and needs no release.
+# To add one, write a class in providers/ and list it under its job below.
+# `secrets` holds the NAME of an environment variable, never the key itself.
+
+[jobs.payments]
+label = "Payments"
+active = "stripe"
+backup = "paypal"
+enabled = true
+# Never retry a payment elsewhere on its own: the customer could pay twice.
+auto_failover = false
+[jobs.payments.options.stripe]
+label = "Stripe"
+class = "payments:StripePayments"
+secrets = { api_key = "STRIPE_SECRET_KEY" }
+settings = { base_url = "https://api.stripe.com" }
+[jobs.payments.options.paypal]
+label = "PayPal"
+class = "payments:PayPalPayments"
+secrets = { client_id = "PAYPAL_CLIENT_ID", client_secret = "PAYPAL_CLIENT_SECRET" }
+settings = { base_url = "https://api-m.sandbox.paypal.com" }
+
+[jobs.places]
+label = "Places"
+active = "google"
+backup = "openstreetmap"
+enabled = true
+auto_failover = true
+[jobs.places.options.google]
+label = "Google Places"
+class = "places:GooglePlaces"
+secrets = { api_key = "GOOGLE_PLACES_API_KEY" }
+settings = { base_url = "https://places.googleapis.com" }
+[jobs.places.options.openstreetmap]
+label = "OpenStreetMap"
+class = "places:OpenStreetMapPlaces"
+settings = { base_url = "https://overpass-api.de" }
+
+[jobs.facts]
+label = "Facts"
+active = "wikipedia"
+enabled = true
+auto_failover = true
+[jobs.facts.options.wikipedia]
+label = "Wikipedia"
+class = "facts:WikipediaFacts"
+settings = { base_url = "https://en.wikipedia.org" }
+
+[jobs.weather]
+label = "Weather"
+active = "open_meteo"
+enabled = true
+auto_failover = true
+# The free Open-Meteo address is for non-commercial use. Before launch, use their
+# customer address and set OPEN_METEO_API_KEY.
+[jobs.weather.options.open_meteo]
+label = "Open-Meteo"
+class = "weather:OpenMeteoWeather"
+secrets = { api_key = "OPEN_METEO_API_KEY" }
+optional_secrets = true
+settings = { base_url = "https://api.open-meteo.com" }
+
+[jobs.ai]
+label = "AI writer"
+active = "gemini_lite"
+backup = "gemini_flash"
+enabled = true
+auto_failover = true
+[jobs.ai.options.gemini_lite]
+label = "Gemini Flash-Lite"
+class = "ai:GeminiAI"
+secrets = { api_key = "GEMINI_API_KEY" }
+settings = { base_url = "https://generativelanguage.googleapis.com", model = "gemini-3.5-flash-lite" }
+[jobs.ai.options.gemini_flash]
+label = "Gemini Flash"
+class = "ai:GeminiAI"
+secrets = { api_key = "GEMINI_API_KEY" }
+settings = { base_url = "https://generativelanguage.googleapis.com", model = "gemini-3.8-flash" }
+
+[jobs.files]
+label = "Files"
+active = "r2"
+backup = "supabase"
+enabled = true
+# Files live in one place, so switching needs a copy first.
+auto_failover = false
+[jobs.files.options.r2]
+label = "Cloudflare R2"
+class = "files:R2Files"
+secrets = { account_id = "R2_ACCOUNT_ID", access_key = "R2_ACCESS_KEY_ID", secret_key = "R2_SECRET_ACCESS_KEY" }
+settings = { bucket = "roamcut-private" }
+[jobs.files.options.supabase]
+label = "Supabase Storage"
+class = "files:SupabaseFiles"
+secrets = { url = "SUPABASE_URL", service_key = "SUPABASE_SERVICE_ROLE_KEY" }
+settings = { bucket = "roamcut-private" }
+
+[jobs.email]
+label = "Email"
+active = "resend"
+backup = "smtp"
+enabled = true
+auto_failover = true
+[jobs.email.options.resend]
+label = "Resend"
+class = "email:ResendEmail"
+secrets = { api_key = "RESEND_API_KEY" }
+settings = { base_url = "https://api.resend.com", sender = "RoamCut <hello@example.com>" }
+[jobs.email.options.smtp]
+label = "Any mail server (SMTP)"
+class = "email:SmtpEmail"
+secrets = { host = "SMTP_HOST", username = "SMTP_USERNAME", password = "SMTP_PASSWORD" }
+settings = { port = 587, sender = "RoamCut <hello@example.com>" }
+
+[jobs.mcp]
+label = "MCP server"
+active = "http"
+enabled = false
+auto_failover = false
+[jobs.mcp.options.http]
+label = "Remote MCP server"
+class = "mcp:HttpMcp"
+secrets = { url = "MCP_SERVER_URL", token = "MCP_SERVER_TOKEN" }
