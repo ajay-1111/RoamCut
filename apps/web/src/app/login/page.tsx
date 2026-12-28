@@ -1,5 +1,6 @@
 // RoamCut. Author: Ajay Reddy Gopu
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { Art } from '@/components/art';
 import { getProfile } from '@/lib/auth';
@@ -26,6 +27,7 @@ export default async function LoginPage() {
           <p className="mt-2 text-muted-foreground">For creators, businesses and staff.</p>
         </div>
         <LoginForm />
+        <p className="text-muted-foreground"><Link className="underline" href="/terms">Terms and conditions</Link> and <Link className="underline" href="/privacy">privacy notice</Link></p>
       </section>
     </main>
   );

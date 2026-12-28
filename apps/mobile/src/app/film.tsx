@@ -4,8 +4,10 @@ import { palette, planNames, sayLength, shareScript, type FilmFormat } from '@ro
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { AiNotice } from '@/components/ai-notice';
 import { Art } from '@/components/art';
 import { Clip } from '@/components/clip';
+import { AddPhotos } from '@/components/consent';
 import { LookPicker } from '@/components/looks';
 import { MoodPicker } from '@/components/moods';
 import { SceneCard } from '@/components/scene-card';
@@ -208,7 +210,8 @@ export default function FilmMaker() {
             {ready && film.preview && <Pill kind="main" disabled={!!step} label={step || 'Make the whole film'} onPress={() => void send('film')} />}
             {ready && !film.preview && <Pill kind="main" label="Share or save to this phone" onPress={() => void share()} />}
             {ready && !film.preview && draft.scenes[0] && <Thumbnail format={film.format} draft={draft} />}
-            {ready && !film.preview && speaking && <Body>These voices are computer made. Say so where Instagram or YouTube asks.</Body>}
+            {ready && !film.preview && speaking && <Body>Say that it was made with AI where Instagram, YouTube or TikTok asks.</Body>}
+            {ready && <AiNotice about={film.title} />}
             <Pill label="Change it" onPress={() => { setEditing(true); setNotice(null); }} />
             <Pill kind="outline" label="Back to my studio" onPress={() => router.replace('/studio')} />
           </Rise>
@@ -241,7 +244,7 @@ export default function FilmMaker() {
             onRemove={() => change((d) => ({ scenes: d.scenes.filter((s) => s.id !== scene.id) }))}
           />
         ))}
-        {scenes.length < MOST_SCENES && <Pill kind={scenes.length ? 'quiet' : 'solid'} label={scenes.length ? 'Add more' : 'Add clips and photos'} onPress={() => void add()} />}
+        {scenes.length < MOST_SCENES && <AddPhotos kind={scenes.length ? 'quiet' : 'solid'} label={scenes.length ? 'Add more' : 'Add clips and photos'} onPress={() => void add()} />}
       </Rise>
 
       {voices.voices.length > 0 && (

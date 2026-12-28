@@ -1,6 +1,7 @@
 // RoamCut. Author: Ajay Reddy Gopu
 import 'server-only';
 import type { Tables, UserRole } from '@roamcut/database';
+import { mustAgree } from '@roamcut/shared';
 import { redirect } from 'next/navigation';
 import { cache } from 'react';
 import { createClient } from '@/lib/supabase/server';
@@ -43,7 +44,7 @@ export function portalsFor(role: UserRole) {
 }
 
 /** The signed-in user's profile. getUser() checks the token with Supabase. */
-export const getProfile = cache(async (): Promise<Tables<'profiles'> | null> => {
+export const loadProfile = cache(async (): Promise<Tables<'profiles'> | null> => {
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) return null;
@@ -56,6 +57,13 @@ export const getProfile = cache(async (): Promise<Tables<'profiles'> | null> => 
     .from('profiles').select('*').eq('id', auth.user.id).maybeSingle();
   if (error) throw new Error(`Could not load the profile: ${error.message}`);
   return data;
+});
+
+/** The same profile, once its owner has agreed to the terms. */
+export const getProfile = cache(async () => {
+  const profile = await loadProfile();
+  if (profile && mustAgree(profile.terms_version)) redirect('/agree');
+  return profile;
 });
 
 /**

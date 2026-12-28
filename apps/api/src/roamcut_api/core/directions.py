@@ -9,7 +9,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from roamcut_api.core.beats import PATTERNS, Style
 from roamcut_api.core.films import (
@@ -259,6 +259,20 @@ class Upload(BaseModel):
     kind: Literal["clip", "photo"]
 
 
+class Here(BaseModel):
+    """Where the maker is standing, kept only to about a hundred metres."""
+
+    model_config = ConfigDict(extra="forbid")
+    latitude: float = Field(ge=-90, le=90)
+    longitude: float = Field(ge=-180, le=180)
+
+    @field_validator("latitude", "longitude")
+    @classmethod
+    def _blur(cls, value: float) -> float:
+        """Forget anything more exact than a street."""
+        return round(value, 3)
+
+
 class Brief(BaseModel):
     """What someone wants made."""
 
@@ -278,6 +292,8 @@ class Brief(BaseModel):
     # The style. Without one, the director chooses.
     look: LookName | None = None
     mood: MoodName | None = None
+    # Given only by people who chose to share it.
+    here: Here | None = None
 
 
 @dataclass(frozen=True)

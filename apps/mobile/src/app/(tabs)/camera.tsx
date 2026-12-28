@@ -88,6 +88,7 @@ export default function Camera() {
       <Screen back title="Spot and film">
         <Art name="camera" height={260} />
         <Body>Point your camera at a place. RoamCut finds checked facts about it, writes three short lines to say and tells you where to stand.</Body>
+        <Body>We ask for the camera, and for the microphone when you film. We use them only while this screen is open.</Body>
         <Pill kind="main" label={cameraAllowed.canAskAgain ? 'Allow the camera' : 'Allow the camera in Settings'} disabled={!cameraAllowed.canAskAgain} onPress={() => void askCamera()} />
         <Pill label="Choose a clip instead" onPress={() => void choose()} />
       </Screen>

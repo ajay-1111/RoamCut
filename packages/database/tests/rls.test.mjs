@@ -107,7 +107,7 @@ test('only the intended functions and tables are open to clients', () =>
       where p.pronamespace = 'public'::regnamespace
         and has_function_privilege('authenticated', p.oid, 'execute') order by 1`);
     assert.deepEqual(fns.map((r) => r.proname),
-      ['acknowledge_notification', 'answer_application', 'apply_to_deal', 'bill_share',
+      ['acknowledge_notification', 'agree_to_terms', 'answer_application', 'apply_to_deal', 'bill_share',
         'can_use_location', 'check_second_step', 'claim_pass', 'consume_ai_request', 'create_family_code', 'deliver_deal', 'directions_left',
         'drop_push_token', 'executive_days', 'executive_now', 'export_my_data', 'film_allowance', 'find_people',
         'get_employee_pii', 'join_family', 'live_checkins', 'live_offers', 'mark_active',
@@ -1030,4 +1030,27 @@ test('a manager sees names in their own team and nobody else', () =>
     assert.deepEqual((await q('select full_name from public.my_team()')).map((r) => r.full_name), ['Worker']);
     await as(U.worker);
     assert.equal((await q('select * from public.my_team()')).length, 0);
+  }));
+
+test('agreeing to the terms is recorded once, by the person who agreed', () =>
+  scenario(async ({ as, q, denied }) => {
+    await as(U.alice);
+    await q(`select public.agree_to_terms('2026-12-28')`);
+    await q(`select public.agree_to_terms('2026-12-28')`);
+    const mine = () => q('select version from public.agreements order by 1');
+    assert.deepEqual(await mine(), [{ version: '2026-12-28' }]);
+    assert.equal((await q('select terms_version from public.profiles where id = $1', [U.alice]))[0].terms_version, '2026-12-28');
+    await denied(`select public.agree_to_terms('yes')`, /agreements_version_check/);
+    await denied(`update public.profiles set terms_version = '2030-01-01' where id = '${U.alice}'`);
+    await denied(`insert into public.agreements (user_id, version) values ('${U.alice}', '2027-01-01')`);
+    await as(U.bob);
+    assert.deepEqual(await mine(), []);
+  }));
+
+test('agreeing during sign-up is remembered', () =>
+  scenario(async ({ q }) => {
+    const [person] = await q(`insert into auth.users (email, raw_user_meta_data) values ('new@example.test', '{"terms_version": "2026-12-28"}') returning id`);
+    assert.equal((await q('select terms_version from public.profiles where id = $1', [person.id]))[0].terms_version, '2026-12-28');
+    const [odd] = await q(`insert into auth.users (email, raw_user_meta_data) values ('odd@example.test', '{"terms_version": "x"}') returning id`);
+    assert.equal((await q('select terms_version from public.profiles where id = $1', [odd.id]))[0].terms_version, null);
   }));

@@ -1,5 +1,6 @@
 // RoamCut. Author: Ajay Reddy Gopu
 import { File, Paths } from 'expo-file-system';
+import { router } from 'expo-router';
 import * as Sharing from 'expo-sharing';
 import { useState } from 'react';
 import { Platform } from 'react-native';
@@ -64,6 +65,7 @@ export default function Account() {
         <Pill label="Save name" disabled={name.trim() === (profile?.display_name ?? '')} onPress={() => void rename()} />
       </Rise>
       <TwoStep />
+      <Pill label="Read the terms and privacy notice" onPress={() => router.push('/legal')} />
       <Rise order={2} style={{ gap: 10 }}>
         <Title small>Download your data</Title>
         <Body>One file with your profile, clips, bills, passes, messages and everything else we hold.</Body>

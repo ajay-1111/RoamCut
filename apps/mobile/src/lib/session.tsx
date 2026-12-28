@@ -1,5 +1,6 @@
 // RoamCut. Author: Ajay Reddy Gopu
 import type { Tables } from '@roamcut/database';
+import { mustAgree } from '@roamcut/shared';
 import type { Session } from '@supabase/supabase-js';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { supabase } from './supabase';
@@ -10,7 +11,7 @@ type SessionState = {
   profile: Profile | null;
   loading: boolean;
   /** Which gate the person is at: a failed load is "error", never "ready". */
-  gate: 'signed-out' | 'needs-code' | 'error' | 'needs-age' | 'needs-guardian' | 'ready';
+  gate: 'signed-out' | 'needs-code' | 'error' | 'needs-terms' | 'needs-age' | 'needs-guardian' | 'ready';
   reload: () => Promise<void>;
   /** Whole years, or 0 before a birth date is set. */
   age: number;
@@ -28,6 +29,7 @@ function gateFor(session: Session | null, profile: Profile | null, needsCode: bo
   if (!session) return 'signed-out';
   if (needsCode) return 'needs-code';
   if (!profile) return 'error';
+  if (mustAgree(profile.terms_version)) return 'needs-terms';
   if (!profile.birth_date) return 'needs-age';
   return ageFrom(profile.birth_date) < 16 && !profile.guardian_id ? 'needs-guardian' : 'ready';
 }

@@ -223,6 +223,7 @@ class World:
         self.problems: list[dict[str, str]] = []
         self.checked = 0
         self.job: dict[str, Any] | None = None
+        self.near = ""
         self.calls: list[tuple[str, Any]] = []
         self.stored: dict[str, bytes] = {}
 
@@ -278,6 +279,8 @@ class World:
             page = {"title": "London Eye", "extract": FACTS[0].text, "fullurl": FACTS[0].url}
             return httpx.Response(200, json={"query": {"pages": [page]}})
         if host == "commons.wikimedia.org":
+            if "geosearch" in str(request.url):
+                self.near = str(request.url.params["ggscoord"])
             return httpx.Response(200, json={"query": {}})
         if host not in ("r2.r2.cloudflarestorage.com",) and "wikimedia" not in host:
             return httpx.Response(503)
@@ -304,7 +307,8 @@ async def test_a_brief_becomes_a_film_with_a_thumbnail(photo: bytes) -> None:
     wrong = copy.deepcopy(world.answers[0])
     wrong["scenes"][0]["lines"][0]["say"] = "It is 999 metres tall."
     world.answers.insert(0, wrong)
-    world.job = {"id": "d1", "owner_id": "user", "brief": brief().model_dump()}
+    here = {"latitude": 51.503312, "longitude": -0.119543}
+    world.job = {"id": "d1", "owner_id": "user", "brief": brief(here=here).model_dump()}
     app = create_app(ENV, httpx.MockTransport(world))
     async with app.router.lifespan_context(app):
         assert await direct_next(app.state.services) is True
@@ -316,6 +320,8 @@ async def test_a_brief_becomes_a_film_with_a_thumbnail(photo: bytes) -> None:
     assert all(key.startswith("photo/") for key in keys)
     assert plan["credits"] == ["Al & Bo, CC BY 2.0, Wikimedia Commons"]
     assert "Photos: Al & Bo" in plan["post"]
+    assert plan["post"].endswith("Made with AI by RoamCut.")
+    assert world.near == "51.503|-0.12", "only the street is remembered, not the doorstep"
     assert plan["sources"] == [{"title": "London Eye", "url": FACTS[0].url}]
     assert world.stored[plan["thumbnail_key"]].startswith(b"\xff\xd8\xff")
     saved = {row["key"]: row["credit"] for name, row in world.calls if name == "files"}

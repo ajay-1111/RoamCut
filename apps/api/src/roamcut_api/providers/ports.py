@@ -346,6 +346,9 @@ class PicturesPort(Provider, Protocol):
     async def find(self, words: str, count: int) -> list[Picture]:
         """List photos, best match first."""
 
+    async def near(self, latitude: float, longitude: float, count: int) -> list[Picture]:
+        """List photos taken around a point, nearest first. Empty where a library cannot say."""
+
     def owns(self, url: str) -> bool:
         """Say whether a picture came from here."""
 
