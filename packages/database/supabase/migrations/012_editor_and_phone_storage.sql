@@ -94,7 +94,8 @@ end $$;
 -- -----------------------------------------------------------------------------
 -- Films that live on the phone
 -- -----------------------------------------------------------------------------
--- Set once the only copy is on its owner's phone. The row stays, so it can come back.
+-- Set once the finished film is on its owner's phone and this file has been deleted. The row
+-- stays for a few days, so that we can say what happened to it.
 alter table public.files add column on_phone_at timestamptz;
 
 -- Server only: marks everything a film uses as kept on the phone, and lists it for deletion.

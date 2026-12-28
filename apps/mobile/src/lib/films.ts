@@ -4,7 +4,7 @@ import { sceneLength, type FilmFormat, type LookName, type MoodName } from '@roa
 import * as ImagePicker from 'expo-image-picker';
 import { Platform } from 'react-native';
 import { api, type Result } from './api';
-import { find, keep, lend } from './folder';
+import { find } from './folder';
 import { toJpeg, upload } from './media';
 
 export type Voice = { id: string; name: string; about: string; language: string };
@@ -55,12 +55,9 @@ export async function sendFilm(draft: Draft, make: 'preview' | 'film', filmId: s
     const sent = await upload(scene.uri, scene.kind);
     if (!sent.ok) return sent;
     keys.set(scene.id, sent.data);
-    await keep(sent.data, scene.uri);
     onKey(scene.id, sent.data);
   }
   onStep('Sending');
-  const lent = await lend(draft.scenes.flatMap((s) => [keys.get(s.id)!, ...(s.extras ?? []).map((e) => e.key)]));
-  if (!lent.ok) return lent;
   return api('POST', '/v1/films', {
     film_id: filmId, direction_id: planId, title: draft.title.trim() || 'My film', format: draft.format, make,
     design: {

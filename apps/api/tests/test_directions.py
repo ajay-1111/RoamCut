@@ -587,7 +587,7 @@ def test_changes_are_queued_with_the_same_brief() -> None:
         assert api.post(path, json={"wish": ""}).status_code == 422
 
 
-def test_a_film_moves_to_the_phone_and_can_be_lent_back() -> None:
+def test_everything_behind_a_finished_film_is_deleted() -> None:
     key = f"photo/{'a' * 32}.jpg"
     calls: list[tuple[str, str]] = []
 
@@ -612,9 +612,7 @@ def test_a_film_moves_to_the_phone_and_can_be_lent_back() -> None:
         assert api.post(f"/v1/films/{film}/kept").json() == {"deleted": 2}
         assert sum(method == "DELETE" for method, _ in calls) == 2
         assert api.get("/v1/files", params={"key": key}).status_code == 410
-        [place] = api.post("/v1/files/back", json={"keys": [key]}).json()
-        assert place["key"] == key
-        assert "X-Amz-Signature" in place["url"]
-        assert api.post("/v1/files/back", json={"keys": [key], "sent": True}).json() == []
-        assert calls[-1][0] == "PATCH"
-        assert api.post("/v1/files/back", json={"keys": ["film/../x"]}).status_code == 422
+        again = {"title": "Eye", "format": "REEL", "make": "film", "design": {"scenes": [
+            {"key": key, "kind": "photo", "seconds": 3}
+        ]}}  # fmt: skip
+        assert api.post("/v1/films", json=again).status_code == 409

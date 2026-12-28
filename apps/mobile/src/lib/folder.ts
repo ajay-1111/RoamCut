@@ -1,117 +1,99 @@
 // RoamCut. Author: Ajay Reddy Gopu
-/** The RoamCut folder on this phone. Films and pictures live here, and our servers only borrow them. */
-import type { Json } from '@roamcut/database';
+/** The RoamCut folder on this phone. It holds finished films and nothing else. */
 import type { FilmFormat } from '@roamcut/shared';
 import { Directory, File, Paths } from 'expo-file-system';
 import { Platform } from 'react-native';
 import { api, type Result } from './api';
 
-type Shelf = 'Films' | 'Pictures' | 'Thumbnails';
-/** A film that is on this phone, whether or not our servers still know about it. */
-export type KeptFilm = { id: string; key: string; title: string; format: FilmFormat; seconds: number; design: Json; savedAt: string };
-/** Browsers have no folder of ours, so everything there stays on the server for a few days. */
+/** A finished film on this phone. Everything we know about it is in its file name. */
+export type KeptFilm = { film: string; title: string; format: FilmFormat; uri: string };
+type Finished = { id: string; film_key: string | null; title: string; format: FilmFormat };
+/** Browsers have no folder of ours, so people there download their film. */
 export const hasFolder = Platform.OS !== 'web';
 
-const fileName = (key: string) => key.split('/').at(-1)!;
-const shelfFor = (key: string): Shelf => (key.startsWith('film/') ? 'Films' : key.startsWith('thumbnail/') ? 'Thumbnails' : 'Pictures');
+const NAME = /^(.+) \((reel|vlog) ([0-9a-f]{8})-([0-9a-f]{8})\)\.mp4$/;
+/** Where the phone puts copies of what people choose and what we shrink. Their own photos are elsewhere. */
+const WORKING = ['ImagePicker', 'ImageManipulator'];
 
-/** One file in the folder, making the folder the first time. */
-function place(shelf: Shelf, name: string): File {
-  const shelfFolder = new Directory(Paths.document, 'RoamCut', shelf);
-  if (!shelfFolder.exists) shelfFolder.create({ intermediates: true, idempotent: true });
-  return new File(shelfFolder, name);
+/** The start of an ID, without its folder or dashes. */
+const short = (id: string) => id.split('/').at(-1)!.replaceAll('-', '').slice(0, 8);
+
+/** The folder itself, made the first time. */
+function folder(): Directory {
+  const made = new Directory(Paths.document, 'RoamCut');
+  if (!made.exists) made.create({ intermediates: true, idempotent: true });
+  return made;
 }
 
-/** Where a file is on this phone, or null. An empty file means a download that was cut off. */
-export function onPhone(key: string): string | null {
-  if (!hasFolder) return null;
-  const file = place(shelfFor(key), fileName(key));
+/** Writes a file name that people can read, such as "Taj Mahal (reel 1a2b3c4d-5e6f7a8b).mp4". */
+function nameFor(film: Finished): string {
+  const title = film.title.replace(/[^\p{L}\p{N}\p{M} ,'’-]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'My film';
+  return `${title} (${film.format.toLowerCase()} ${short(film.id)}-${short(film.film_key!)}).mp4`;
+}
+
+/** Lists the films on this phone, newest first. An empty file means a download that was cut off. */
+export function keptFilms(): KeptFilm[] {
+  if (!hasFolder) return [];
+  const files = folder().list().filter((file): file is File => file instanceof File && !!file.size);
+  return files.sort((a, b) => (b.modificationTime ?? 0) - (a.modificationTime ?? 0)).flatMap((file) => {
+    const [, title, format, film] = NAME.exec(file.name) ?? [];
+    return film ? [{ film, title: title!, format: format!.toUpperCase() as FilmFormat, uri: file.uri }] : [];
+  });
+}
+
+/** Whether a film on this phone is the one with this ID. */
+export const isSame = (kept: KeptFilm, id: string) => kept.film === short(id);
+
+/** Where a finished film is on this phone, or null. */
+export function onPhone(film: Finished): string | null {
+  if (!hasFolder || !film.film_key) return null;
+  const file = new File(folder(), nameFor(film));
   return file.exists && file.size ? file.uri : null;
 }
 
-/** The phone's own copy if there is one, or else a private link. */
+/** A private link to something that is still on our servers. */
 export async function find(key: string): Promise<Result<string>> {
-  const here = onPhone(key);
-  if (here) return { ok: true, data: here };
   const link = await api<{ url: string }>('GET', `/v1/files?key=${encodeURIComponent(key)}`);
   return link.ok ? { ok: true, data: link.data.url } : link;
 }
 
-/** Puts a copy in the folder, from a file on the phone or from a link. */
-export async function keep(key: string, from?: string): Promise<boolean> {
-  if (!hasFolder || onPhone(key)) return hasFolder;
-  const file = place(shelfFor(key), fileName(key));
+/**
+ * Saves a finished film here, then deletes everything that went into it: our servers' copies,
+ * the working copies on this phone, and any older version. Their photo library is never touched.
+ */
+export async function keepFilm(film: Finished): Promise<string | null> {
+  if (!hasFolder || !film.film_key) return null;
   try {
-    if (file.exists) file.delete();
-    if (from?.startsWith('file:')) await new File(from).copy(file);
-    else {
-      const link = from ? { ok: true as const, data: from } : await find(key);
-      if (!link.ok) return false;
+    if (!onPhone(film)) {
+      const link = await find(film.film_key);
+      if (!link.ok) return null;
+      const file = new File(folder(), nameFor(film));
+      if (file.exists) file.delete();
       await File.downloadFileAsync(link.data, file);
     }
-    return !!onPhone(key);
+    const saved = onPhone(film);
+    if (!saved) return null;
+    if (!(await api('POST', `/v1/films/${film.id}/kept`)).ok) return null;
+    for (const older of keptFilms()) if (isSame(older, film.id) && older.uri !== saved) forgetFilm(older);
+    clearWorking();
+    return saved;
   } catch {
-    return false;
+    return null;
   }
 }
 
-/** Every clip and photo that a film uses. */
-export function filmKeys(design: Json): string[] {
-  const { scenes } = design as unknown as { scenes: { key: string; extras?: { key: string }[] }[] };
-  return [...new Set(scenes.flatMap((s) => [s.key, ...(s.extras ?? []).map((e) => e.key)]))];
-}
-
-/** Saves a film and all its pictures here, then has our servers delete theirs. False leaves both as they were. */
-export async function keepFilm(film: { id: string; film_key: string | null; title: string; format: FilmFormat; seconds: number | null; design: Json }): Promise<boolean> {
-  if (!hasFolder || !film.film_key) return false;
-  for (const key of [film.film_key, ...filmKeys(film.design)]) {
-    if (!(await keep(key))) return false;
+/** Deletes the working copies that choosing and shrinking pictures left behind. */
+function clearWorking(): void {
+  for (const name of WORKING) {
+    const left = new Directory(Paths.cache, name);
+    if (left.exists) left.delete();
   }
-  const note: KeptFilm = { id: film.id, key: film.film_key, title: film.title, format: film.format, seconds: Number(film.seconds ?? 0), design: film.design, savedAt: new Date().toISOString() };
-  const about = place('Films', `${film.id}.json`);
-  if (!about.exists) about.create();
-  about.write(JSON.stringify(note));
-  return (await api('POST', `/v1/films/${film.id}/kept`)).ok;
 }
 
-/** Lists the films on this phone, newest first. */
-export function keptFilms(): KeptFilm[] {
-  if (!hasFolder) return [];
-  const folder = new Directory(Paths.document, 'RoamCut', 'Films');
-  if (!folder.exists) return [];
-  const found = folder.list().flatMap((file): KeptFilm[] => {
-    if (!(file instanceof File) || !file.name.endsWith('.json')) return [];
-    try { return [JSON.parse(file.textSync()) as KeptFilm]; } catch { return []; }
-  });
-  return found.filter((film) => onPhone(film.key)).sort((a, b) => b.savedAt.localeCompare(a.savedAt));
-}
-
-/** Deletes a film from this phone. Its pictures stay, because other films may use them. */
+/** Deletes a film from this phone. */
 export function forgetFilm(film: KeptFilm): void {
-  for (const name of [fileName(film.key), `${film.id}.json`]) {
-    const file = place('Films', name);
-    if (file.exists) file.delete();
-  }
-}
-
-/** Lends our servers the files they need to make something, for only as long as it takes. */
-export async function lend(keys: string[]): Promise<Result<null>> {
-  const wanted = keys.filter((key) => /^(clip|photo)\//.test(key));
-  if (!wanted.length) return { ok: true, data: null };
-  const missing = await api<{ key: string; url: string }[]>('POST', '/v1/files/back', { keys: wanted });
-  if (!missing.ok) return missing;
-  for (const { key, url } of missing.data) {
-    const here = onPhone(key);
-    if (!here) return { ok: false, status: 409, message: 'The pictures are on the phone that made this film. Open it there to change it.' };
-    try {
-      const sent = await fetch(url, { method: 'PUT', body: new File(here) as unknown as Blob, headers: { 'Content-Type': key.startsWith('clip/') ? 'video/mp4' : 'image/jpeg' } });
-      if (!sent.ok) throw new Error(String(sent.status));
-    } catch {
-      return { ok: false, status: 0, message: 'The upload did not finish. Try again on a better connection.' };
-    }
-  }
-  if (missing.data.length) await api('POST', '/v1/files/back', { keys: missing.data.map((m) => m.key), sent: true });
-  return { ok: true, data: null };
+  const file = new File(film.uri);
+  if (file.exists) file.delete();
 }
 
 /** Adds a film to the phone's photos, in a RoamCut album on Android. We ask only to add, never to look. */

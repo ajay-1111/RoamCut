@@ -33,7 +33,7 @@ For travellers, and for small, medium and big content creators: find the spot, f
 | **Clear consent** | Nobody signs up before reading and agreeing to the terms, and each agreement is kept with its version and time. Location, camera and photos are explained before the phone asks, and saying no never blocks a film. Every film says it was made by AI, with a way to reach support |
 | **Photos from where you are** | With your permission, finds the places around you and free photos taken within a kilometre. Your position is only ever kept to the nearest street |
 | **Change it in words** | Say what you want, such as “start with the sunset”, and the AI editor changes only that, under the same fact checks. Every version is kept, so you can go back |
-| **Your phone keeps your films** | Films and pictures live in a RoamCut folder on the phone. The server borrows them while it works and deletes its copies once the phone has them, or after 7 days |
+| **Your phone keeps your films** | Only the finished film stays, in a RoamCut folder on the phone. Once it is saved, every picture, clip and working copy behind it is deleted from the phone and the server. Anything unfinished goes after 7 days. Your own photo library is never touched |
 | **A voice that never stops** | Scenes last exactly as long as their words, with a quarter of a second to breathe. Silence is trimmed from every recording, and the music stays steady underneath |
 | **Real photos first** | Sharp, real photographs fill the screen. Paintings and paper cut-outs are rare, and computer-made pictures are left out |
 | **Reels and vlogs** | Join clips and photos into a 1-minute reel or a 7-minute vlog. Google voices read your script, one narrator or a whole cast, in 10 languages |
