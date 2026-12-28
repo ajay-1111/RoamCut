@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Art } from '@/components/art';
 import { Clip } from '@/components/clip';
+import { LookPicker } from '@/components/looks';
 import { SceneCard } from '@/components/scene-card';
 import { Thumbnail } from '@/components/thumbnail';
 import { Body, card, Choices, Field, font, Notice, Panel, Pill, Rise, Screen, Switch, tap, Title } from '@/components/ui';
@@ -20,11 +21,11 @@ import { supabase } from '@/lib/supabase';
 
 const FORMATS = [{ value: 'REEL', label: 'Reel, tall' }, { value: 'VLOG', label: 'Vlog, wide' }] as const;
 const VOICES = [{ value: 'none', label: 'No voice' }, { value: 'one', label: 'One voice' }, { value: 'story', label: 'Several' }] as const;
-const MUSIC = [{ value: 'none', label: 'None' }, { value: 'calm', label: 'Calm' }, { value: 'bright', label: 'Bright' }, { value: 'punchy', label: 'Punchy' }] as const;
+const MUSIC = [{ value: 'none', label: 'None' }, { value: 'calm', label: 'Calm' }, { value: 'bright', label: 'Bright' }, { value: 'punchy', label: 'Punchy' }, { value: 'pulse', label: 'Story' }] as const;
 const MOST_SCENES = 60;
 const MOST_SPEAKERS = 4;
 const CHECK_MS = 3000;
-const EMPTY: Draft = { title: '', format: 'REEL', scenes: [], cast: [], music: 'none', captions: true, sound: true, headline: '' };
+const EMPTY: Draft = { title: '', format: 'REEL', scenes: [], cast: [], music: 'none', captions: true, sound: true, headline: '', look: null, opening: 'slam' };
 type Film = Tables<'films'>;
 type Script = { id: string; title: string | null; ai_script: unknown };
 
@@ -191,7 +192,7 @@ export default function FilmMaker() {
           <Rise style={{ gap: 14 }}>
             <Art name="clapper" height={230} />
             <Title>{film.preview ? 'Making your preview' : 'Making your film'}</Title>
-            <Body>{film.preview ? 'This takes a few seconds.' : 'Reels take about a minute, vlogs a few. You can leave this screen and we will tell you when it is ready.'}</Body>
+            <Body>{film.preview ? 'This takes a few seconds.' : 'Reels take a few minutes, and long vlogs up to half an hour. You can leave this screen and we will tell you when it is ready.'}</Body>
           </Rise>
         ) : film.status === 'FAILED' ? (
           <Rise style={{ gap: 14 }}><Art name="clapper" height={190} /><Title>That did not work</Title><Body>{`${film.problem ?? ''} It did not use up your plan.`}</Body></Rise>
@@ -225,11 +226,16 @@ export default function FilmMaker() {
       </Rise>
 
       <Rise order={1} style={{ gap: 10 }}>
+        <Title small>Style</Title>
+        <LookPicker value={draft.look} none={{ name: 'Plain', about: 'Your pictures and nothing else' }} onChange={(look) => change({ look })} />
+      </Rise>
+
+      <Rise order={1} style={{ gap: 10 }}>
         <Title small>Scenes</Title>
         {scenes.length === 0 && <Panel style={{ alignItems: 'center' }}><Art name="clapper" height={150} /><Body style={{ textAlign: 'center' }}>Add clips and photos in the order you want them. Photos move gently, and sideways clips get a soft surround.</Body></Panel>}
         {scenes.map((scene, i) => (
           <SceneCard
-            key={scene.id} scene={scene} number={i + 1} last={i === scenes.length - 1} open={open === scene.id} cast={cast} speaking={speaking}
+            key={scene.id} scene={scene} number={i + 1} last={i === scenes.length - 1} open={open === scene.id} cast={cast} speaking={speaking} styled={!!draft.look}
             onOpen={() => setOpen(open === scene.id ? '' : scene.id)} onChange={(next) => changeScene(scene.id, next)} onMove={(by) => move(i, by)}
             onRemove={() => change((d) => ({ scenes: d.scenes.filter((s) => s.id !== scene.id) }))}
           />

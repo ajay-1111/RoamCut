@@ -1,6 +1,6 @@
 // RoamCut. Author: Ajay Reddy Gopu
 import type { Database, Tables } from '@roamcut/database';
-import { sceneLength, type FilmFormat } from '@roamcut/shared';
+import { sceneLength, type FilmFormat, type LookName } from '@roamcut/shared';
 import * as ImagePicker from 'expo-image-picker';
 import { Platform } from 'react-native';
 import { api, type Result } from './api';
@@ -10,9 +10,12 @@ export type Voice = { id: string; name: string; about: string; language: string 
 /** Someone in the film, and the voice that plays them. */
 export type Speaker = { name: string; voice: string };
 /** `length` is the whole clip, or 0 until it has loaded. `key` is set once it is uploaded. */
-export type Scene = { id: string; kind: 'clip' | 'photo'; uri: string; key?: string; length: number; start: number; seconds: number; lines: { who: number; text: string }[]; fill?: boolean; focus?: number };
-export type Music = 'none' | 'calm' | 'bright' | 'punchy';
-export type Draft = { title: string; format: FilmFormat; scenes: Scene[]; cast: Speaker[]; music: Music; captions: boolean; sound: boolean; headline: string };
+export type Scene = { id: string; kind: 'clip' | 'photo'; uri: string; key?: string; length: number; start: number; seconds: number; lines: { who: number; text: string }[]; fill?: boolean; focus?: number } & Styling;
+/** What styled films add to a scene. */
+export type Styling = { cut?: boolean; heading?: string; stamp?: string; note?: string; circle?: [number, number] | null; extras?: { key: string; cut: boolean; focus: number }[] };
+export type Opening = 'slam' | 'flash' | 'drop';
+export type Music = 'none' | 'calm' | 'bright' | 'punchy' | 'pulse';
+export type Draft = { title: string; format: FilmFormat; scenes: Scene[]; cast: Speaker[]; music: Music; captions: boolean; sound: boolean; headline: string; look: LookName | null; opening: Opening };
 export type Allowance = Database['public']['Functions']['film_allowance']['Returns'][number];
 
 const PHOTO_SECONDS = 4;
@@ -55,17 +58,19 @@ export async function sendFilm(draft: Draft, make: 'preview' | 'film', filmId: s
   return api('POST', '/v1/films', {
     film_id: filmId, title: draft.title.trim() || 'My film', format: draft.format, make,
     design: {
-      music: draft.music === 'none' ? null : draft.music, captions: draft.captions, keep_sound: draft.sound, headline: draft.headline.trim(),
+      music: draft.music === 'none' ? null : draft.music, captions: draft.captions, keep_sound: draft.sound, headline: draft.headline.trim(), look: draft.look, opening: draft.opening,
       scenes: draft.scenes.map((s) => ({
-        key: keys.get(s.id), kind: s.kind, start: s.kind === 'clip' ? round(s.start) : 0, seconds: round(s.seconds), fill: s.fill ?? false, focus: s.focus ?? 0.5,
+        key: keys.get(s.id), kind: s.kind, start: s.kind === 'clip' ? round(s.start) : 0, seconds: round(s.seconds), fill: s.fill ?? false, focus: s.focus ?? 0.5, ...styling(s),
         lines: s.lines.filter((l) => l.text.trim()).map((l) => ({ voice: draft.cast[l.who]?.voice ?? '', text: l.text.trim() })),
       })),
     },
   });
 }
+/** Copies a scene's styling, so that changing one thing never loses the rest. */
+const styling = ({ cut = false, heading = '', stamp = '', note = '', circle = null, extras = [] }: Styling): Required<Styling> => ({ cut, heading, stamp, note, circle, extras });
 const round = (n: number) => Math.round(n * 1000) / 1000;
 
-export type SavedDesign = { headline?: string; length?: number | null; music: Exclude<Music, 'none'> | null; captions: boolean; keep_sound: boolean; scenes: { key: string; kind: 'clip' | 'photo'; start: number; seconds: number; fill?: boolean; focus?: number; lines: { voice: string; text: string }[] }[] };
+export type SavedDesign = { look?: LookName | null; opening?: Opening; headline?: string; length?: number | null; music: Exclude<Music, 'none'> | null; captions: boolean; keep_sound: boolean; scenes: ({ key: string; kind: 'clip' | 'photo'; start: number; seconds: number; fill?: boolean; focus?: number; lines: { voice: string; text: string }[] } & Styling)[] };
 /** Turns a saved film back into something that can be edited. */
 export async function openFilm(film: Pick<Tables<'films'>, 'title' | 'format' | 'design'>, voices: Voice[]): Promise<Draft> {
   const saved = film.design as unknown as SavedDesign;
@@ -76,10 +81,10 @@ export async function openFilm(film: Pick<Tables<'films'>, 'title' | 'format' | 
   };
   const links = await Promise.all(saved.scenes.map((s) => api<{ url: string }>('GET', `/v1/files?key=${encodeURIComponent(s.key)}`)));
   return {
-    title: film.title, format: film.format, music: saved.music ?? 'none', captions: saved.captions, sound: saved.keep_sound, headline: saved.headline ?? '',
+    title: film.title, format: film.format, music: saved.music ?? 'none', captions: saved.captions, sound: saved.keep_sound, headline: saved.headline ?? '', look: saved.look ?? null, opening: saved.opening ?? 'slam',
     scenes: saved.scenes.map((s, i) => {
       const link = links[i]!;
-      return { id: newId(), kind: s.kind, key: s.key, uri: link.ok ? link.data.url : '', length: 0, start: s.start, seconds: s.seconds, fill: s.fill, focus: s.focus, lines: s.lines.map((l) => ({ who: who(l.voice), text: l.text })) };
+      return { id: newId(), kind: s.kind, key: s.key, uri: link.ok ? link.data.url : '', length: 0, start: s.start, seconds: s.seconds, fill: s.fill, focus: s.focus, ...styling(s), lines: s.lines.map((l) => ({ who: who(l.voice), text: l.text })) };
     }),
     cast,
   };

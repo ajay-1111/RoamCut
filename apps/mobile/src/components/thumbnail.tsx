@@ -1,5 +1,5 @@
 // RoamCut. Author: Ajay Reddy Gopu
-import { palette, type FilmFormat } from '@roamcut/shared';
+import { palette, type FilmFormat, type LookName } from '@roamcut/shared';
 import { useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import { api } from '@/lib/api';
@@ -7,7 +7,7 @@ import type { Draft } from '@/lib/films';
 import { shareClip } from '@/lib/media';
 import { Choices, Field, Notice, Pill } from './ui';
 
-type Source = { key: string; at: number; focus: number };
+type Source = { key: string; at: number; focus: number; look: LookName | null; cut: boolean; extras: { key: string; cut: boolean; focus: number }[] };
 
 /** Makes a thumbnail from one scene of a film, with a few large words on it. */
 export function Thumbnail({ format, draft }: { format: FilmFormat; draft: Draft }) {
@@ -18,7 +18,7 @@ export function Thumbnail({ format, draft }: { format: FilmFormat; draft: Draft 
   return (
     <View style={{ gap: 12 }}>
       {draft.scenes.length > 1 && <Choices options={draft.scenes.slice(0, 12).map((_, i) => ({ value: String(i), label: `Scene ${i + 1}` }))} value={scene} onChange={setScene} />}
-      {from?.key && <ThumbnailMaker format={format} words={draft.headline || draft.title} from={{ key: from.key, at: from.start, focus: from.focus ?? 0.5 }} />}
+      {from?.key && <ThumbnailMaker format={format} words={draft.headline || draft.title} from={{ key: from.key, at: from.start, focus: from.focus ?? 0.5, look: draft.look, cut: from.cut ?? false, extras: from.extras ?? [] }} />}
     </View>
   );
 }

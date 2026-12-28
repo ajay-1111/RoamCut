@@ -15,9 +15,11 @@ from roamcut_api.core.directions import (
     read_answer,
     write_request,
 )
-from roamcut_api.core.films import SHAPES, Format
+from roamcut_api.core.films import SHAPES, ExtraDesign, Format, SceneDesign
+from roamcut_api.core.looks import LookName
 from roamcut_api.providers.ports import (
     AiPort,
+    Extra,
     Fact,
     FactsPort,
     FilmPort,
@@ -29,7 +31,7 @@ from roamcut_api.providers.ports import (
     Written,
 )
 from roamcut_api.shared.errors import ProviderError, ProviderRejected
-from roamcut_api.web.films import OUR_FAULT, can_caption
+from roamcut_api.web.films import OUR_FAULT, can_caption, find_subject
 from roamcut_api.web.services import Services, log
 
 TRIES = 3
@@ -83,7 +85,10 @@ async def _direct(services: Services, owner: str, brief: Brief) -> dict[str, Any
             seconds=0,
             headline=plan.covers[0],
             focus=opening.focus,
+            cut=opening.cut,
+            extras=tuple(Extra(e.key, e.cut, e.focus) for e in opening.extras),
         ),
+        plan.design.look,
     )
     post = plan.post
     if credits:
@@ -209,7 +214,11 @@ async def _keep_pictures(
 ) -> list[str]:
     """Save the found photos that the film uses, and list who to credit."""
     keys: dict[int, str] = {}
+    parts: list[tuple[SceneDesign | ExtraDesign, int]] = []
     for scene, at in zip(plan.design.scenes, plan.pictures, strict=True):
+        parts.append((scene, at))
+        parts += [(e, int(e.key[6:])) for e in scene.extras if e.key.startswith("found/")]
+    for part, at in parts:
         picture = shown[at]
         if picture.key:
             continue
@@ -221,20 +230,27 @@ async def _keep_pictures(
             photo = await services.registry.run("pictures", fetch)
             keys[at] = await services.add_file(owner, "photo", picture.credit)
             await services.save_file(keys[at], photo, "image/jpeg")
-        scene.key = keys[at]
+        part.key = keys[at]
     return list(dict.fromkeys(shown[at].credit for at in keys if shown[at].credit))
 
 
-async def make_cover(services: Services, owner: str, shape: Format, shot: Shot) -> str:
+async def make_cover(
+    services: Services, owner: str, shape: Format, shot: Shot, look: LookName | None = None
+) -> str:
     """Make a thumbnail and store it."""
     if not can_caption(shot.headline):
         raise ProviderRejected("Thumbnails can only use Latin letters for now")
     wide, high = SHAPES[shape]
-    width, height = (1080, 1920) if high > wide else (1280, 720)
+    # Styled thumbnails are 4K. The apps shrink them, but big screens and prints stay sharp.
+    width, height = (2160, 3840) if high > wide else (3840, 2160)
+    if not look:
+        width, height = (1080, 1920) if high > wide else (1280, 720)
+    subject = find_subject(services)
     file = await services.read_file(shot.key)
+    others = [await services.read_file(extra.key) for extra in shot.extras]
 
     async def work(maker: FilmPort) -> bytes:
-        return await maker.cover(file, shot, width, height)
+        return await maker.cover(file, shot, width, height, look, subject, others)
 
     picture = await services.registry.run("film", work)
     key = await services.add_file(owner, "thumbnail")

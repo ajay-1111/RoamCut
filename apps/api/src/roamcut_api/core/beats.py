@@ -14,7 +14,7 @@ RATE = 44_100
 BARS = 4
 STEPS = 16  # A bar is sixteen steps long.
 
-type Style = Literal["calm", "bright", "punchy"]
+type Style = Literal["calm", "bright", "punchy", "pulse"]
 
 
 @dataclass(frozen=True)
@@ -43,6 +43,11 @@ PATTERNS: dict[Style, Pattern] = {
     "punchy": Pattern(
         124, (0, 4, 8, 12), (4, 12), (2, 6, 10, 14),
         ((57, 60, 64), (57, 60, 64), (53, 57, 60), (55, 59, 62)), (2, 5, 10, 13), 0.2, 0.6,
+    ),
+    # Low and steady, for true stories.
+    "pulse": Pattern(
+        96, (0,), (), (2, 6, 10, 14), ((45, 52, 57), (45, 52, 57), (41, 48, 53), (43, 50, 55)),
+        (0, 2, 4, 6, 8, 10, 12, 14), 0.75, 0.7,
     ),
 }  # fmt: skip
 

@@ -23,8 +23,11 @@ from roamcut_api.core.films import (
 )
 from roamcut_api.providers.ffmpeg import FONT
 from roamcut_api.providers.ports import (
+    CutoutPort,
+    Extra,
     FilmPlan,
     FilmPort,
+    FindSubject,
     Made,
     Shot,
     Spoken,
@@ -98,8 +101,19 @@ async def _make(services: Services, film: dict[str, Any]) -> Made:
         shot = await _shot(
             services, film["owner_id"], scene, design, across=26 if wide < high else 46
         )
-        headline = design.headline if i == 0 and can_caption(design.headline) else ""
-        shot = replace(shot, headline=headline, credit=credits.get(scene.key, ""))
+        headline = (design.headline if i == 0 else "") or (scene.heading if design.look else "")
+        extras = [
+            Extra(extra.key, extra.cut, extra.focus, credits.get(extra.key, ""))
+            for extra in scene.extras
+        ]
+        shot = replace(
+            shot,
+            headline=headline if can_caption(headline) else "",
+            credit=credits.get(scene.key, ""),
+            extras=tuple(extras),
+            stamp=scene.stamp if can_caption(scene.stamp) else "",
+            note=scene.note if can_caption(scene.note) else "",
+        )
         shots.append(shot)
         total += shot.seconds
         if stop_after and total >= stop_after:
@@ -117,20 +131,42 @@ async def _make(services: Services, film: dict[str, Any]) -> Made:
         width=width,
         height=height,
         shots=tuple(shots),
-        bitrate="5M" if wide > high else "6M",
+        bitrate=f"{(12 if design.look else 6) * max(short / 1080, 0.5) ** 2:.1f}M",
+        look=design.look,
+        opening=design.opening,
         beat=await asyncio.to_thread(make_beat, design.music) if design.music else None,
         stop_after=stop_after,
     )
 
+    subject = find_subject(services)
+
     async def work(maker: FilmPort) -> Made:
-        return await maker.make(plan, services.read_file)
+        return await maker.make(plan, services.read_file, subject)
 
     return await services.registry.run("film", work)
 
 
+def find_subject(services: Services) -> FindSubject | None:
+    """Return the photo cutter. If it has trouble, films carry on without cut-outs."""
+    if not services.registry.is_ready("cutouts"):
+        return None
+
+    async def find(picture: Any, focus: float) -> Any | None:
+        async def work(cutter: CutoutPort) -> Any | None:
+            return await cutter.find(picture, focus)
+
+        try:
+            return await services.registry.run("cutouts", work)
+        except ProviderError as error:
+            log.warning("No cut-outs this time: %s", error)
+            return None
+
+    return find
+
+
 async def _credits(services: Services, design: Design) -> dict[str, str]:
     """Read who took each picture we found, from our own records and never from the app."""
-    keys = ",".join(f'"{scene.key}"' for scene in design.scenes)
+    keys = ",".join(f'"{key}"' for key in sorted(design.keys()))
     rows = await services.supabase.read(
         None, "files", key=f"in.({keys})", credit="neq.", select="key,credit"
     )
@@ -159,6 +195,8 @@ async def _shot(
         captions=tuple(captions),
         fill=scene.fill,
         focus=scene.focus,
+        cut=scene.cut,
+        circle=scene.circle,
     )
 
 

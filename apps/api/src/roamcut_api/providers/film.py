@@ -4,10 +4,11 @@
 import asyncio
 import tempfile
 import textwrap
+from collections.abc import Sequence
 from pathlib import Path
 
 from roamcut_api.providers.ffmpeg import FONT, Ffmpeg
-from roamcut_api.providers.ports import FilmPlan, LoadFile, Made, Shot
+from roamcut_api.providers.ports import FilmPlan, FindSubject, LoadFile, Made, Shot
 from roamcut_api.shared.errors import ProviderRejected
 
 FRAMES = 30
@@ -33,7 +34,9 @@ def fit_words(words: str, width: float, height: float, rows: int) -> tuple[str, 
 class FfmpegFilms(Ffmpeg):
     """Joins clips and photos, one scene at a time so memory stays small."""
 
-    async def make(self, plan: FilmPlan, load: LoadFile) -> Made:
+    async def make(
+        self, plan: FilmPlan, load: LoadFile, subject: FindSubject | None = None
+    ) -> Made:
         """Make every scene in the same shape, then join them and mix the music."""
         with tempfile.TemporaryDirectory() as name:
             folder = Path(name)
@@ -170,7 +173,16 @@ class FfmpegFilms(Ffmpeg):
         hold = f"tpad=stop_mode=clone:stop_duration={max(shot.seconds - shot.shown, 0) + 1:.3f}"
         return f"fps={FRAMES},{fit},{hold},setsar=1,format=yuv420p"
 
-    async def cover(self, file: bytes, shot: Shot, width: int, height: int) -> bytes:
+    async def cover(
+        self,
+        file: bytes,
+        shot: Shot,
+        width: int,
+        height: int,
+        look: str | None = None,
+        subject: FindSubject | None = None,
+        others: Sequence[bytes] = (),
+    ) -> bytes:
         """Fill the frame with a picture, darken its foot and write the headline there."""
         with tempfile.TemporaryDirectory() as name:
             folder = Path(name)

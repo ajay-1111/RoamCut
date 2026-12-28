@@ -26,6 +26,7 @@ For travellers, and for small, medium and big content creators: find the spot, f
 | --- | --- |
 | **Film** | Spot a landmark and get a short script from credited facts, a framing tip and the light right now. Trim, caption, add one of RoamCut's own beats and cut in time |
 | **Films made for you** | Pick a type, such as history, promotion or review, and name a place or share your pictures. AI writes a hook and script from checked facts, picks free photos, makes the thumbnail and builds the film |
+| **Six styles** | Documentary paper cut-outs joined by red thread, romance, funny, travel, science and cinema. Subjects are cut out of real photos, headings and stamps land with the voice, and thumbnails are 4K |
 | **Reels and vlogs** | Join clips and photos into a 1-minute reel or a 7-minute vlog. Google voices read your script, one narrator or a whole cast, in 10 languages |
 | **Live map** | See clips that vanish after 12 hours and passes from places nearby. Posts start anonymous and 30 minutes late |
 | **Creators** | Keep scripts and clips in a studio, share a media kit with checked YouTube and Instagram numbers, apply for paid deals, and check a contract for costly clauses |
@@ -195,7 +196,9 @@ npm run dev:mobile
 
 The console opens at http://localhost:3000. Clip editing needs [FFmpeg](https://ffmpeg.org) where the
 API runs. Keep `RUN_JOBS=1` on at least one API server: it makes films, sends
-messages and deletes expired clips. Two processor cores make a 1-minute reel in about 35 seconds.
+messages and deletes expired clips. On two processor cores, a plain 1-minute reel takes
+about 35 seconds and a styled one about 3 and a half minutes. Allow 4 GB of memory. The first styled film
+downloads an open cut-out model of about 180 MB.
 
 **6. Take payments.** In Stripe, turn on Connect with Express accounts. Point a webhook at
 `https://YOUR-API/v1/webhooks/stripe` for `checkout.session.completed`,

@@ -1,12 +1,13 @@
 // RoamCut. Author: Ajay Reddy Gopu
 import type { Tables } from '@roamcut/database';
-import { palette, planNames, sayLength, type FilmFormat } from '@roamcut/shared';
+import { palette, planNames, sayLength, type FilmFormat, type LookName } from '@roamcut/shared';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useEffect, useState } from 'react';
 import { Image, Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import { Art } from '@/components/art';
 import { Icon } from '@/components/icon';
+import { LookPicker } from '@/components/looks';
 import { ThumbnailMaker } from '@/components/thumbnail';
 import { Body, card, Choices, Field, font, Notice, Panel, Pill, Rise, Row, Screen, Switch, tap, Title } from '@/components/ui';
 import { VoicePicker, type VoiceList } from '@/components/voices';
@@ -39,6 +40,7 @@ export default function Director() {
   const [notes, setNotes] = useState('');
   const [own, setOwn] = useState<Scene[]>([]);
   const [find, setFind] = useState(true);
+  const [look, setLook] = useState<LookName | null>(null);
   const [cast, setCast] = useState<string[]>([]);
   const [picking, setPicking] = useState(0);
   const [step, setStep] = useState('');
@@ -97,7 +99,7 @@ export default function Director() {
   /** Sends the brief, then waits for the plan. */
   async function plan() {
     setProblem('');
-    const answer = await askDirector({ kind, format, seconds, places: named, notes: notes.trim(), find_pictures: find, voices: cast }, own, setStep);
+    const answer = await askDirector({ kind, format, seconds, places: named, notes: notes.trim(), find_pictures: find, voices: cast, look }, own, setStep);
     setStep('');
     if (!answer.ok) return setProblem(answer.message);
     const { data } = await supabase.from('directions').select('*').eq('id', answer.data.id).maybeSingle();
@@ -137,6 +139,11 @@ export default function Director() {
             </Pressable>
           ))}
         </View>
+      </Rise>
+
+      <Rise order={2} style={{ gap: 10 }}>
+        <Title small>Style</Title>
+        <LookPicker value={look} none={{ name: 'Choose for me', about: 'Whatever suits your subject' }} onChange={setLook} />
       </Rise>
 
       <Rise order={2} style={{ gap: 12 }}>
@@ -225,7 +232,7 @@ function Plan({ id, answer, onAgain }: { id: string; answer: Answer; onAgain: ()
     <Screen back title={answer.title}>
       <Rise style={{ gap: 12 }}>
         <Title small>Thumbnail</Title>
-        <ThumbnailMaker format={answer.format} words={answer.covers[0] ?? answer.title} ideas={answer.covers} from={{ key: cover.key, at: cover.start, focus: cover.focus ?? 0.5 }} url={links[answer.thumbnail_key]} />
+        <ThumbnailMaker format={answer.format} words={answer.covers[0] ?? answer.title} ideas={answer.covers} from={{ key: cover.key, at: cover.start, focus: cover.focus ?? 0.5, look: answer.design.look ?? null, cut: cover.cut ?? false, extras: cover.extras ?? [] }} url={links[answer.thumbnail_key]} />
       </Rise>
 
       <Rise order={1} style={{ gap: 10 }}>

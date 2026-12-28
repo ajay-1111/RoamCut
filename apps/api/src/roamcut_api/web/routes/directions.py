@@ -8,8 +8,9 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from roamcut_api.core.directions import KINDS, Brief
-from roamcut_api.core.films import Format
-from roamcut_api.providers.ports import Shot
+from roamcut_api.core.films import ExtraDesign, Format
+from roamcut_api.core.looks import LOOKS, LookName
+from roamcut_api.providers.ports import Extra, Shot
 from roamcut_api.web.directions import make_cover
 from roamcut_api.web.routes.films import check_age, check_files, voice_reader
 from roamcut_api.web.services import PersonDep, ServicesDep
@@ -26,14 +27,23 @@ class CoverRequest(BaseModel):
     focus: float = Field(default=0.5, ge=0, le=1)
     words: str = Field(default="", max_length=60)
     format: Format
+    look: LookName | None = None
+    cut: bool = False
+    extras: list[ExtraDesign] = Field(default=[], max_length=2)
 
 
 @router.get("/v1/directions")
 async def options(person: PersonDep, services: ServicesDep) -> dict[str, Any]:
     """List the types of film, and say how many plans are left this month."""
     kinds = [{"id": k, "name": v.name, "about": v.about, "ask": v.ask} for k, v in KINDS.items()]
+    looks = [{"id": k, "name": v.name, "about": v.about} for k, v in LOOKS.items()]
     left = await services.supabase.rpc(person, "directions_left")
-    return {"ready": services.registry.is_ready("director"), "left": left, "kinds": kinds}
+    return {
+        "ready": services.registry.is_ready("director"),
+        "left": left,
+        "kinds": kinds,
+        "looks": looks,
+    }
 
 
 @router.post("/v1/directions", status_code=202)
@@ -66,7 +76,7 @@ async def plan(body: Brief, person: PersonDep, services: ServicesDep) -> dict[st
 @router.post("/v1/thumbnails")
 async def thumbnail(body: CoverRequest, person: PersonDep, services: ServicesDep) -> dict[str, str]:
     """Make a thumbnail with new words on it."""
-    await check_files({body.key}, person, services)
+    await check_files({body.key, *(extra.key for extra in body.extras)}, person, services)
     today = await services.supabase.read(
         person,
         "files",
@@ -79,6 +89,16 @@ async def thumbnail(body: CoverRequest, person: PersonDep, services: ServicesDep
         raise HTTPException(429, "That is a lot of thumbnails for one day. Try again tomorrow")
     photo = body.key.startswith("photo/")
     words = " ".join(body.words.split())
-    shot = Shot(body.key, photo, body.at, 0, 0, headline=words, focus=body.focus)
-    key = await make_cover(services, person.id, body.format, shot)
+    shot = Shot(
+        body.key,
+        photo,
+        body.at,
+        0,
+        0,
+        headline=words,
+        focus=body.focus,
+        cut=body.cut,
+        extras=tuple(Extra(e.key, e.cut, e.focus) for e in body.extras),
+    )
+    key = await make_cover(services, person.id, body.format, shot, body.look)
     return {"key": key, "url": await services.link(key)}
