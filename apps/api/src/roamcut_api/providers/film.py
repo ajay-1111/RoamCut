@@ -12,6 +12,8 @@ from roamcut_api.providers.ports import FilmPlan, FindSubject, LoadFile, Made, S
 from roamcut_api.shared.errors import ProviderRejected
 
 FRAMES = 30
+# Written inside every film, where other apps and websites can read it.
+MADE_BY = ("-metadata", "comment=Made with AI by RoamCut")
 HEADLINE_SECONDS = 3
 # How wide a letter of our font is, on average, compared with its height.
 LETTER_WIDTH = 0.56
@@ -261,7 +263,7 @@ class FfmpegFilms(Ffmpeg):
             "-f", "concat", "-safe", "0", "-i", str(scenes), *music,
             "-filter_complex", mix, "-map", "0:v:0", "-map", "[a]",
             "-c:v", *video, "-c:a", "aac", "-b:a", "160k", "-t", f"{total:.3f}",
-            "-movflags", "+faststart", "-map_metadata", "-1", str(result),
+            "-movflags", "+faststart", "-map_metadata", "-1", *MADE_BY, str(result),
         )
         # fmt: on
         return result

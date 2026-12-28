@@ -1,9 +1,12 @@
 // RoamCut. Author: Ajay Reddy Gopu
+import { termsVersion } from '@roamcut/shared';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
 import { Art } from '@/components/art';
-import { Body, Field, Notice, Panel, Pill, Rise, Screen, Title } from '@/components/ui';
+import { ReadTerms } from '@/components/terms';
+import { Body, Field, Notice, Panel, Pill, Rise, Screen, Switch, Title } from '@/components/ui';
+import { rememberAgreement } from '@/lib/consent';
 import { useSettings } from '@/lib/settings';
 import { supabase } from '@/lib/supabase';
 
@@ -13,6 +16,8 @@ export default function SignIn() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
+  const [agreed, setAgreed] = useState(false);
+  const [reading, setReading] = useState(false);
   const [code, setCode] = useState<string | null>(null);
   const { signIn } = useSettings();
   const [notice, setNotice] = useState<{ text: string; error?: boolean } | null>(null);
@@ -24,7 +29,7 @@ export default function SignIn() {
     setNotice(null);
     const details = { email: email.trim(), password };
     const { data, error } = creating
-      ? await supabase.auth.signUp(details)
+      ? await supabase.auth.signUp({ ...details, options: { data: { terms_version: termsVersion } } })
       : await supabase.auth.signInWithPassword(details);
     if (error) setNotice({ text: error.message, error: true });
     else if (!data.session) setNotice({ text: 'Check your email to confirm your account, then sign in.' });
@@ -48,6 +53,7 @@ export default function SignIn() {
 
   /** Signs in with Google or Apple, once they are switched on in Supabase. */
   async function signInWith(provider: 'google' | 'apple') {
+    if (creating) rememberAgreement();
     const redirectTo = Linking.createURL('/');
     const { data, error } = await supabase.auth.signInWithOAuth({ provider, options: { redirectTo, skipBrowserRedirect: true } });
     if (error || !data.url) return setNotice({ text: 'That sign-in is not available right now.', error: true });
@@ -59,6 +65,8 @@ export default function SignIn() {
     else if (access_token && refresh_token) await supabase.auth.setSession({ access_token, refresh_token });
   }
 
+  if (reading) return <ReadTerms onAgree={() => { setAgreed(true); setReading(false); }} onClose={() => setReading(false)} />;
+  const held = creating && !agreed;
   return (
     <Screen>
       <Rise>
@@ -78,10 +86,12 @@ export default function SignIn() {
       <Rise order={2} style={{ gap: 12, marginTop: 'auto' }}>
         {code !== null && <Pill kind="main" disabled={code.trim().length < 6} label="Sign in with this code" onPress={() => void enterCode()} />}
         {code !== null && <Pill label="Use my password instead" onPress={() => { setCode(null); setNotice(null); }} />}
-        {code === null && <Pill kind="main" disabled={busy} label={busy ? 'Please wait…' : creating ? 'Create my account' : 'Sign in'} onPress={submit} />}
+        {creating && <Switch name="I have read and agree to the terms and the privacy notice" about={agreed ? undefined : 'Tap to read them. You need to agree before you can sign up.'} on={agreed} onChange={(on) => (on ? setReading(true) : setAgreed(false))} />}
+        {code === null && <Pill kind="main" disabled={busy || held} label={busy ? 'Please wait…' : creating ? 'Create my account' : 'Sign in'} onPress={submit} />}
         <Pill label={creating ? 'I already have an account' : 'Create an account'} onPress={() => { setCreating(!creating); setNotice(null); }} />
         {!creating && code === null && <Pill kind="outline" label="Email me a code instead" onPress={() => void emailCode()} />}
-        {code === null && (['google', 'apple'] as const).filter((p) => signIn.includes(p)).map((p) => <Pill key={p} kind="outline" label={`Continue with ${p === 'google' ? 'Google' : 'Apple'}`} onPress={() => void signInWith(p)} />)}
+        {code === null && (['google', 'apple'] as const).filter((p) => signIn.includes(p)).map((p) => <Pill key={p} kind="outline" disabled={held} label={`Continue with ${p === 'google' ? 'Google' : 'Apple'}`} onPress={() => void signInWith(p)} />)}
+        {!creating && <Pill kind="outline" label="Terms and privacy" onPress={() => setReading(true)} />}
         {creating && <Body>Next we ask your age, so we can set up the right account.</Body>}
       </Rise>
     </Screen>

@@ -17,6 +17,7 @@ from roamcut_api.core.directions import (
     SCOUT_SCHEMA,
     Brief,
     Direction,
+    Here,
     Problem,
     Shown,
     read_answer,
@@ -50,6 +51,7 @@ STUDIES_EACH = 3
 # How many pictures are looked at, how many go to the editor at once, and how many are kept.
 MOST_LOOKED_AT, TRAY, MOST_KEPT = 80, 20, 18
 GOOD_ENOUGH = 6
+MADE_BY = "Made with AI by RoamCut."
 
 
 async def direct_next(services: Services) -> bool:
@@ -107,6 +109,7 @@ async def _direct(services: Services, owner: str, brief: Brief) -> dict[str, Any
     post = plan.post
     if credits:
         post += "\n\nPhotos: " + "; ".join(credits)
+    post += f"\n\n{MADE_BY}"
     return {
         "title": plan.title,
         "format": brief.format,
@@ -226,10 +229,14 @@ async def _find_pictures(
     """Search every library for every idea, look at what comes back and keep the best."""
     slots = asyncio.Semaphore(SEARCHES_AT_ONCE)
 
-    async def look_for(words: str, count: int) -> list[Shown]:
+    async def look_for(words: str, count: int, here: Here | None = None) -> list[Shown]:
         async def one_library(library: PicturesPort) -> list[Shown]:
             kept = []
-            for picture in await library.find(words, count):
+            for picture in await (
+                library.near(here.latitude, here.longitude, count)
+                if here
+                else library.find(words, count)
+            ):
                 # Small photos look soft on a phone, let alone a television.
                 if picture.width and min(picture.width, picture.height) < SMALLEST_SIDE:
                     continue
@@ -256,9 +263,10 @@ async def _find_pictures(
         return [shown for row in zip_longest(*parts) for shown in row if shown]
 
     main = set(brief.places or search.articles)
-    lists = await asyncio.gather(
-        *(look_for(words, 12 if words in main else 5) for words in search.pictures)
-    )
+    searches = [look_for(words, 12 if words in main else 5) for words in search.pictures]
+    if brief.here:
+        searches.insert(0, look_for("Taken near the maker", 20, brief.here))
+    lists = await asyncio.gather(*searches)
     mixed = [shown for row in zip_longest(*lists) for shown in row if shown]
     different = await asyncio.to_thread(_without_twins, mixed)
     return await _edit(services, owner, brief, different[:MOST_LOOKED_AT])

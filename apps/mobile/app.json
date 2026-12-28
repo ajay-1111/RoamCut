@@ -27,13 +27,13 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "RoamCut uses your location to find facts, places and passes near you."
+          "locationWhenInUsePermission": "RoamCut uses your location to find places, facts, photos and passes around you, only when you ask."
         }
       ],
       [
         "expo-image-picker",
         {
-          "photosPermission": "RoamCut opens the photos and clips you choose."
+          "photosPermission": "RoamCut opens only the photos and clips you choose, to make your films."
         }
       ],
       "expo-notifications",

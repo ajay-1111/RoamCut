@@ -12,7 +12,7 @@ insert into auth.users (id, email, raw_user_meta_data) values
 insert into auth.users (email, raw_user_meta_data)
   select 'person' || n || '@demo.test', jsonb_build_object('display_name', 'Person ' || n) from generate_series(1, 140) n;
 
-update public.profiles set birth_date = '1994-05-12', created_at = now() - random() * interval '30 days';
+update public.profiles set terms_version = '2026-12-28', birth_date = '1994-05-12', created_at = now() - random() * interval '30 days';
 update public.profiles set birth_date = current_date - interval '17 years' where id::text like '%000000000007';
 update public.profiles set birth_date = current_date - interval '12 years' where id::text like '%000000000008';
 update public.profiles set role = 'SUPER_ADMIN' where id::text like '%8000-000000000001';
@@ -86,3 +86,5 @@ insert into public.notifications (user_id, title, body, requires_acknowledgement
   ('00000000-0000-4000-8000-000000000006', 'We fixed your double charge', 'Your refund is on its way. Please confirm you have seen this.', true, '{in_app}');
 delete from public.notification_deliveries;
 update public.system_configs set value = '{"files": {"active": "supabase"}}' where key = 'providers.selection';
+-- Someone who joined before the terms were last changed.
+update public.profiles set terms_version = null where display_name = 'Person 11';

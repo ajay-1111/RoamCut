@@ -47,6 +47,10 @@ class _Library:
         address = httpx.URL(url)
         return address.scheme == "https" and address.host in self._hosts
 
+    async def near(self, latitude: float, longitude: float, count: int) -> list[Picture]:
+        """Find nothing, because most libraries do not say where a photo was taken."""
+        return []
+
     async def fetch(self, url: str) -> bytes:
         """Download a photo, stopping if it is huge or is not a JPEG."""
         if not self.owns(url):
@@ -105,6 +109,20 @@ class WikimediaPictures(_Library):
                     "gsrlimit": "50",
                 },
             )
+        return found[:count]
+
+    async def near(self, latitude: float, longitude: float, count: int) -> list[Picture]:
+        """Collect photos taken within a kilometre."""
+        found = await self._ask(
+            self._url,
+            {
+                "generator": "geosearch",
+                "ggsnamespace": "6",
+                "ggscoord": f"{latitude}|{longitude}",
+                "ggsradius": "1000",
+                "ggslimit": "100",
+            },
+        )
         return found[:count]
 
     async def _ask(self, home: str, choose: dict[str, str]) -> list[Picture]:

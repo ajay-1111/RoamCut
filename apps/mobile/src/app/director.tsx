@@ -5,7 +5,9 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useEffect, useState } from 'react';
 import { Image, Pressable, Share, StyleSheet, Text, View } from 'react-native';
+import { AiNotice } from '@/components/ai-notice';
 import { Art } from '@/components/art';
+import { AddPhotos, NearMe } from '@/components/consent';
 import { Icon } from '@/components/icon';
 import { LookPicker } from '@/components/looks';
 import { MoodPicker } from '@/components/moods';
@@ -16,6 +18,7 @@ import { api } from '@/lib/api';
 import { askDirector, kindIcons, withHook, type Answer, type Kind } from '@/lib/director';
 import { chooseScenes, longestFilm, type Allowance, type Scene } from '@/lib/films';
 import { useSettings } from '@/lib/settings';
+import type { Point } from '@/lib/place';
 import { supabase } from '@/lib/supabase';
 
 type Options = { ready: boolean; left: number; kinds: Kind[] };
@@ -38,6 +41,7 @@ export default function Director() {
   const [format, setFormat] = useState<FilmFormat>('REEL');
   const [length, setLength] = useState(30);
   const [places, setPlaces] = useState('');
+  const [here, setHere] = useState<Point | null>(null);
   const [notes, setNotes] = useState('');
   const [own, setOwn] = useState<Scene[]>([]);
   const [find, setFind] = useState(true);
@@ -101,7 +105,7 @@ export default function Director() {
   /** Sends the brief, then waits for the plan. */
   async function plan() {
     setProblem('');
-    const answer = await askDirector({ kind, format, seconds, places: named, notes: notes.trim(), find_pictures: find, voices: cast, look, mood, find_studies: studies }, own, setStep);
+    const answer = await askDirector({ kind, format, seconds, places: named, notes: notes.trim(), find_pictures: find, voices: cast, look, mood, find_studies: studies, here }, own, setStep);
     setStep('');
     if (!answer.ok) return setProblem(answer.message);
     const { data } = await supabase.from('directions').select('*').eq('id', answer.data.id).maybeSingle();
@@ -155,6 +159,7 @@ export default function Director() {
 
       <Rise order={2} style={{ gap: 12 }}>
         <Title small>Where or what?</Title>
+        <NearMe chosen={named} onHere={setHere} onPlace={(name) => setPlaces(named.includes(name) ? named.filter((n) => n !== name).join(', ') : [...named, name].slice(0, 6).join(', '))} />
         <Field label="Places or things, with commas between them" placeholder="London Bridge, London Eye" maxLength={400} value={places} onChangeText={setPlaces} />
         <Field label={chosen?.ask ?? 'Anything we should mention?'} multiline placeholder="Leave this empty if you like" maxLength={1500} value={notes} onChangeText={setNotes} />
       </Rise>
@@ -171,7 +176,7 @@ export default function Director() {
             ))}
           </View>
         )}
-        {own.length < MOST_FILES && <Pill label={own.length ? 'Add more' : 'Add my photos and clips'} onPress={() => void chooseScenes(MOST_FILES - own.length).then((more) => setOwn((now) => [...now, ...more]))} />}
+        {own.length < MOST_FILES && <AddPhotos label={own.length ? 'Add more' : 'Add my photos and clips'} onPress={() => void chooseScenes(MOST_FILES - own.length).then((more) => setOwn((now) => [...now, ...more]))} />}
         <Switch name="Find free pictures for me" about="Only ones you may use, even to earn money" on={find} onChange={setFind} />
         <Switch name="Use university research" about="Published studies, as well as encyclopedias" on={studies} onChange={setStudies} />
       </Rise>
@@ -195,6 +200,7 @@ export default function Director() {
       <Rise order={6} style={{ gap: 12 }}>
         {problem ? <Notice error text={problem} /> : null}
         {missing ? <Body>{missing}</Body> : null}
+        <Body>AI writes and makes this from what you ask for. It is not made or checked by a person.</Body>
         <Pill kind="main" disabled={!!step || !!missing || !options?.ready || !options.left} label={step || (options?.left === 0 ? 'None left this month' : 'Write my film')} onPress={() => void plan()} />
         {options?.left === 0 && <Pill kind="outline" label="See plans" onPress={() => router.push('/plan')} />}
       </Rise>
@@ -291,9 +297,9 @@ function Plan({ id, answer, onAgain }: { id: string; answer: Answer; onAgain: ()
         <Rise order={5} style={{ gap: 4 }}>
           <Title small>Where the facts come from</Title>
           {answer.sources.map((s) => <Row key={s.url} icon="shield" name={s.title} about={s.url.split('/')[2]} onPress={() => void WebBrowser.openBrowserAsync(s.url)} />)}
-          <Body>AI wrote this from these sources. Read it through before you post.</Body>
         </Rise>
       )}
+      <AiNotice about={answer.title} />
       <Pill label="Start a different film" onPress={onAgain} />
     </Screen>
   );

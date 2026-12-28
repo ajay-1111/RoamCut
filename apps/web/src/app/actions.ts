@@ -1,6 +1,7 @@
 // RoamCut. Author: Ajay Reddy Gopu
 'use server';
 
+import { termsVersion } from '@roamcut/shared';
 import { redirect } from 'next/navigation';
 import { text, type Outcome } from '@/lib/outcome';
 import { createClient } from '@/lib/supabase/server';
@@ -23,6 +24,14 @@ export async function signIn(_prev: SignInState, form: FormData): Promise<SignIn
     const fallback = 'Could not sign in. Please try again in a moment.';
     return { error: messages[error.code ?? ''] ?? fallback, email };
   }
+  redirect('/');
+}
+
+/** Records that someone agreed to the terms, then lets them in. */
+export async function agreeToTerms() {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc('agree_to_terms', { version: termsVersion });
+  if (error) throw new Error(`Could not record the agreement: ${error.message}`);
   redirect('/');
 }
 

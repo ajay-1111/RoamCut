@@ -22,6 +22,26 @@ export type Database = {
           { foreignKeyName: 'activity_days_user_id_fkey'; columns: ["user_id"]; isOneToOne: false; referencedRelation: 'profiles'; referencedColumns: ["id"] },
         ];
       };
+      agreements: {
+        Row: {
+          user_id: string;
+          version: string;
+          agreed_at: string;
+        };
+        Insert: {
+          user_id: string;
+          version: string;
+          agreed_at?: string;
+        };
+        Update: {
+          user_id?: string;
+          version?: string;
+          agreed_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: 'agreements_user_id_fkey'; columns: ["user_id"]; isOneToOne: false; referencedRelation: 'profiles'; referencedColumns: ["id"] },
+        ];
+      };
       ai_calls: {
         Row: {
           id: number;
@@ -1210,6 +1230,7 @@ export type Database = {
           followers: Json;
           media_kit_public: boolean;
           plan_started_at: string | null;
+          terms_version: string | null;
         };
         Insert: {
           id: string;
@@ -1231,6 +1252,7 @@ export type Database = {
           followers?: Json;
           media_kit_public?: boolean;
           plan_started_at?: string | null;
+          terms_version?: string | null;
         };
         Update: {
           id?: string;
@@ -1252,6 +1274,7 @@ export type Database = {
           followers?: Json;
           media_kit_public?: boolean;
           plan_started_at?: string | null;
+          terms_version?: string | null;
         };
         Relationships: [
           { foreignKeyName: 'profiles_guardian_id_fkey'; columns: ["guardian_id"]; isOneToOne: false; referencedRelation: 'profiles'; referencedColumns: ["id"] },
@@ -1606,6 +1629,7 @@ export type Database = {
     Views: { [_ in never]: never };
     Functions: {
       acknowledge_notification: { Args: { notification_id: string }; Returns: string };
+      agree_to_terms: { Args: { version: string }; Returns: undefined };
       answer_application: { Args: { application: string; accept: boolean }; Returns: undefined };
       apply_to_deal: { Args: { campaign: string; pitch_text: string }; Returns: string };
       bill_share: { Args: { token: string }; Returns: { title: string; owner_name: string; name: string; amount_minor: number; currency: string; paid: boolean }[] };
@@ -1669,7 +1693,7 @@ export type Database = {
       film_format: 'REEL' | 'VLOG';
       film_paid_by: 'PREVIEW' | 'PLAN' | 'EXTRA';
       film_status: 'QUEUED' | 'WORKING' | 'READY' | 'FAILED';
-      incident_category: 'BUG' | 'PAYMENT' | 'VENUE_DISPUTE' | 'ACCOUNT' | 'SYSTEM_ALERT' | 'OTHER';
+      incident_category: 'BUG' | 'PAYMENT' | 'VENUE_DISPUTE' | 'ACCOUNT' | 'SYSTEM_ALERT' | 'FILM' | 'OTHER';
       incident_severity: 'P1' | 'P2' | 'P3' | 'P4';
       incident_status: 'OPEN' | 'INVESTIGATING' | 'IDENTIFIED' | 'FIX_DEPLOYED' | 'RESOLVED' | 'CLOSED';
       notification_channel: 'email' | 'push' | 'in_app';

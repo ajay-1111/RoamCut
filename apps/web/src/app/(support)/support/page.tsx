@@ -15,7 +15,7 @@ import { addAffected, openIncident, postUpdate, removeClip, saveIncident } from 
 export const metadata: Metadata = { title: 'Support desk' };
 const VIEWS = [{ view: 'open', label: 'Open' }, { view: 'mine', label: 'Mine' }, { view: 'late', label: 'Late' }, { view: 'payments', label: 'Payments' }, { view: 'venues', label: 'Venues' }, { view: 'done', label: 'Resolved' }, { view: 'new', label: 'New incident' }];
 const SEVERITY = { P1: 'P1 critical', P2: 'P2 high', P3: 'P3 normal', P4: 'P4 low' };
-const CATEGORIES: Enums<'incident_category'>[] = ['BUG', 'PAYMENT', 'VENUE_DISPUTE', 'ACCOUNT', 'SYSTEM_ALERT', 'OTHER'];
+const CATEGORIES: Enums<'incident_category'>[] = ['BUG', 'FILM', 'PAYMENT', 'VENUE_DISPUTE', 'ACCOUNT', 'SYSTEM_ALERT', 'OTHER'];
 const STATUSES: Enums<'incident_status'>[] = ['INVESTIGATING', 'IDENTIFIED', 'FIX_DEPLOYED', 'RESOLVED', 'CLOSED'];
 const DONE = '(RESOLVED,CLOSED)';
 

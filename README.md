@@ -30,6 +30,8 @@ For travellers, and for small, medium and big content creators: find the spot, f
 | **Real sources on screen** | Paragraphs from Wikipedia and open university research appear as torn paper, copied word for word, with a highlighter that follows the voice |
 | **Six styles** | Documentary paper cut-outs joined by red thread, romance, funny, travel, science and cinema. Subjects are cut out of real photos, headings and stamps land with the voice, and thumbnails are 4K |
 | **Eighteen moods** | Bold history, a news desk, true crime, romance, promotion, comedy, sport and more. A mood sets the writing, the way the voice acts, the music and the pace together, and is chosen to suit the subject |
+| **Clear consent** | Nobody signs up before reading and agreeing to the terms, and each agreement is kept with its version and time. Location, camera and photos are explained before the phone asks, and saying no never blocks a film. Every film says it was made by AI, with a way to reach support |
+| **Photos from where you are** | With your permission, finds the places around you and free photos taken within a kilometre. Your position is only ever kept to the nearest street |
 | **Reels and vlogs** | Join clips and photos into a 1-minute reel or a 7-minute vlog. Google voices read your script, one narrator or a whole cast, in 10 languages |
 | **Live map** | See clips that vanish after 12 hours and passes from places nearby. Posts start anonymous and 30 minutes late |
 | **Creators** | Keep scripts and clips in a studio, share a media kit with checked YouTube and Instagram numbers, apply for paid deals, and check a contract for costly clauses |

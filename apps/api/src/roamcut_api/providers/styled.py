@@ -18,7 +18,7 @@ from PIL import Image, ImageOps
 from roamcut_api.core.looks import LOOKS, Look
 from roamcut_api.core.sounds import RATE, Sound, sound
 from roamcut_api.providers import paper
-from roamcut_api.providers.film import FRAMES, FfmpegFilms
+from roamcut_api.providers.film import FRAMES, MADE_BY, FfmpegFilms
 from roamcut_api.providers.paper import Art, Sprite
 from roamcut_api.providers.ports import FilmPlan, FindSubject, LoadFile, Made, Quote, Shot
 from roamcut_api.shared.errors import ProviderRejected
@@ -605,7 +605,7 @@ class _Studio:
             "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-profile:v", "high",
             "-maxrate", plan.bitrate, "-bufsize", plan.bitrate, "-g", str(FRAMES * 2),
             "-c:a", "aac", "-b:a", "192k", "-t", f"{total:.3f}", "-movflags", "+faststart",
-            "-map_metadata", "-1", str(result),
+            "-map_metadata", "-1", *MADE_BY, str(result),
         ]
         # fmt: on
         process = subprocess.Popen(command, stdin=subprocess.PIPE)  # noqa: S603
