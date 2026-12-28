@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { pace, planPoints, sayLength, sceneLength, shareScript } from '../src/index.ts';
+import { looks, pace, planPoints, sayLength, sceneLength, shareScript } from '../src/index.ts';
 
 test('the phone and the API time speech the same way', () => {
   const python = readFileSync(new URL('../../../apps/api/src/roamcut_api/core/films.py', import.meta.url), 'utf8');
@@ -35,4 +35,10 @@ test('plans read naturally', () => {
     ['30 films written for you a month', '15 reels a month, up to 1 minute each', '2 vlogs a month, up to 7 minutes each', '60 free previews a month', 'Full HD']);
   assert.equal(sayLength(45), '45 seconds');
   assert.equal(sayLength(150), '2 min 30 s');
+});
+
+test('the styles match the ones the server can make', () => {
+  const python = readFileSync(new URL('../../../apps/api/src/roamcut_api/core/looks.py', import.meta.url), 'utf8');
+  const made = [...python.matchAll(/^ {4}"(\w+)": Look\(\s+"([^"]+)",\s+"([^"]+)",/gm)].map(([, id, name, about]) => [id, { name, about }]);
+  assert.deepEqual(Object.fromEntries(made), looks);
 });

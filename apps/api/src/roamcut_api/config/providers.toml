@@ -209,10 +209,25 @@ active = "ffmpeg"
 enabled = true
 auto_failover = false
 [jobs.film.options.ffmpeg]
-label = "FFmpeg on the server"
-class = "film:FfmpegFilms"
+label = "RoamCut film maker"
+class = "styled:StyledFilms"
 # The time allowed for each scene, and for joining them.
 settings = { ffmpeg = "ffmpeg", ffprobe = "ffprobe", timeout_seconds = 900 }
+
+# Cuts subjects out of photos on our own server. The model is open (Apache 2.0) and is
+# downloaded once, about 180 MB. Without it, films still work but nothing is cut out.
+[jobs.cutouts]
+label = "Photo cut-outs"
+active = "onnx"
+enabled = true
+auto_failover = false
+[jobs.cutouts.options.onnx]
+label = "Open model on the server"
+class = "cutouts:OnnxCutouts"
+[jobs.cutouts.options.onnx.settings]
+model_url = "https://github.com/danielgatis/rembg/releases/download/v0.0.0/isnet-general-use.onnx"
+model_sha256 = "60920e99c45464f2ba57bee2ad08c919a52bbf852739e96947fbb4358c0d964a"
+model_file = "~/.cache/roamcut/cutouts.onnx"
 
 [jobs.voice]
 label = "Voice-overs"

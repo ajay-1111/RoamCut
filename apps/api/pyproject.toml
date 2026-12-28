@@ -5,7 +5,19 @@ version = "0.2.0"
 description = "RoamCut backend: scripts, payments, payroll and swappable providers"
 authors = [{ name = "Ajay Reddy Gopu" }]
 requires-python = ">=3.12"
-dependencies = ["fastapi>=0.136,<1", "fonttools>=4.60,<5", "fpdf2>=2.8,<3", "httpx>=0.28,<1", "pydantic>=2.11,<3", "tzdata>=2025.2", "uvicorn>=0.35,<1"]
+dependencies = [
+    "fastapi>=0.136,<1",
+    "fonttools>=4.60,<5",
+    "fpdf2>=2.8,<3",
+    "httpx>=0.28,<1",
+    "numpy>=2.2,<3",
+    "onnxruntime>=1.22,<2",
+    "opencv-python-headless>=4.11,<5",
+    "pillow>=12,<14",
+    "pydantic>=2.11,<3",
+    "tzdata>=2025.2",
+    "uvicorn>=0.35,<1",
+]
 
 [dependency-groups]
 dev = ["mypy>=1.17", "pytest>=8.4", "ruff>=0.12"]
@@ -19,6 +31,7 @@ packages = ["src/roamcut_api"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
 
 [tool.ruff]
 line-length = 100
@@ -34,3 +47,10 @@ ignore = ["D100", "D104", "D107"]
 [tool.mypy]
 strict = true
 packages = ["roamcut_api"]
+
+# OpenCV's own type hints reject ordinary arrays.
+[[tool.mypy.overrides]]
+module = "cv2.*"
+follow_imports = "skip"
+follow_imports_for_stubs = true
+ignore_missing_imports = true

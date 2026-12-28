@@ -11,8 +11,8 @@ import { card, Choices, Field, font, Pill, Switch, tap } from './ui';
 const PHOTO_TIMES = [2, 3, 4, 6, 8].map((n) => ({ value: String(n), label: `${n}s` }));
 
 /** One clip or photo in a film. Only the open one plays, so long films stay smooth. */
-export function SceneCard({ scene, number, last, open, cast, speaking, onOpen, onChange, onMove, onRemove }: {
-  scene: Scene; number: number; last: boolean; open: boolean; cast: Speaker[]; speaking: boolean;
+export function SceneCard({ scene, number, last, open, cast, speaking, styled, onOpen, onChange, onMove, onRemove }: {
+  scene: Scene; number: number; last: boolean; open: boolean; cast: Speaker[]; speaking: boolean; styled: boolean;
   onOpen: () => void; onChange: (change: Partial<Scene>) => void; onMove: (by: -1 | 1) => void; onRemove: () => void;
 }) {
   const { id, length, start, seconds, lines } = scene;
@@ -46,7 +46,14 @@ export function SceneCard({ scene, number, last, open, cast, speaking, onOpen, o
               {length > 0 && <TrimBar length={length} start={start} end={Math.min(start + seconds, length)} onChange={(from, to) => onChange({ start: from, seconds: to - from })} />}
             </>
           )}
-          <Switch name="Fill the screen" about="Off shows the whole picture with a soft surround" on={!!scene.fill} onChange={(fill) => onChange({ fill })} />
+          {styled ? (
+            <>
+              <Field label="Heading" maxLength={40} value={scene.heading ?? ''} onChangeText={(heading) => onChange({ heading })} />
+              <Field label="Stamp, such as a year" maxLength={14} value={scene.stamp ?? ''} onChangeText={(stamp) => onChange({ stamp })} />
+              <Field label="Typed note" maxLength={80} value={scene.note ?? ''} onChangeText={(note) => onChange({ note })} />
+              {scene.kind === 'photo' && <Switch name="Cut out the subject" about="Best with one clear thing in the picture" on={!!scene.cut} onChange={(cut) => onChange({ cut })} />}
+            </>
+          ) : <Switch name="Fill the screen" about="Off shows the whole picture with a soft surround" on={!!scene.fill} onChange={(fill) => onChange({ fill })} />}
           {speaking && lines.map((line, i) => (
             <View key={i} style={{ gap: 8 }}>
               {cast.length > 1 && <Choices options={cast.map((c, n) => ({ value: String(n), label: c.name }))} value={String(line.who)} onChange={(v) => onChange({ lines: lines.map((l, n) => (n === i ? { ...l, who: Number(v) } : l)) })} />}

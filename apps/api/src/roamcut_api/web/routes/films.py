@@ -77,7 +77,7 @@ async def make(body: FilmRequest, person: PersonDep, services: ServicesDep) -> d
         known = {voice.id for voice in voice_reader(services).voices()}
         if any(line.voice not in known for scene in design.scenes for line in scene.lines):
             raise HTTPException(422, "Choose a voice for every line")
-    await check_files({scene.key for scene in design.scenes}, person, services)
+    await check_files(design.keys(), person, services)
     seconds = estimate(design)
     details = {
         "owner": person.id,

@@ -187,6 +187,16 @@ class Words:
 
 
 @dataclass(frozen=True)
+class Extra:
+    """Another photo in the same scene. `cut` cuts its subject out of the paper."""
+
+    key: str
+    cut: bool = False
+    focus: float = 0.5
+    credit: str = ""
+
+
+@dataclass(frozen=True)
 class Shot:
     """One scene, ready to be made. `shown` is how much of a clip is used."""
 
@@ -204,6 +214,13 @@ class Shot:
     # Large words at the start, and the name of whoever took the picture.
     headline: str = ""
     credit: str = ""
+    # For styled films: more photos, a rubber stamp such as a year, and a spot to circle.
+    cut: bool = False
+    extras: tuple[Extra, ...] = ()
+    stamp: str = ""
+    # One more detail, typed on a scrap of paper.
+    note: str = ""
+    circle: tuple[float, float] | None = None
 
 
 @dataclass(frozen=True)
@@ -215,6 +232,9 @@ class FilmPlan:
     shots: tuple[Shot, ...]
     bitrate: str = "6M"
     beat: bytes | None = field(default=None, repr=False)
+    # The style to make it in, and how it opens. Without a style, pictures simply fill the frame.
+    look: str | None = None
+    opening: Literal["slam", "flash", "drop"] = "drop"
     stop_after: float | None = None
 
 
@@ -227,6 +247,8 @@ class Made:
 
 
 type LoadFile = Callable[[str], Awaitable[bytes]]
+# Given a picture and where to look, returns a mask of its subject.
+type FindSubject = Callable[[Any, float], Awaitable[Any | None]]
 
 
 @dataclass(frozen=True)
@@ -361,11 +383,29 @@ class VideoPort(Provider, Protocol):
 class FilmPort(Provider, Protocol):
     """Makes films from several clips and photos."""
 
-    async def make(self, plan: FilmPlan, load: LoadFile) -> Made:
+    async def make(
+        self, plan: FilmPlan, load: LoadFile, subject: FindSubject | None = None
+    ) -> Made:
         """Make a film, fetching one file at a time."""
 
-    async def cover(self, file: bytes, shot: Shot, width: int, height: int) -> bytes:
+    async def cover(
+        self,
+        file: bytes,
+        shot: Shot,
+        width: int,
+        height: int,
+        look: str | None = None,
+        subject: FindSubject | None = None,
+        others: Sequence[bytes] = (),
+    ) -> bytes:
         """Make a thumbnail from a shot's picture and headline."""
+
+
+class CutoutPort(Provider, Protocol):
+    """Finds the subject of a photo."""
+
+    async def find(self, picture: Any, focus: float) -> Any | None:
+        """Return a mask of the subject, or nothing when it is not clear."""
 
 
 class VoicePort(Provider, Protocol):

@@ -673,7 +673,7 @@ test('film plans: a monthly allowance, private, and a failure costs nothing', ()
     const ask = `select public.queue_direction('${U.alice}', '{"kind": "facts"}') as id`;
     const finish = async (trouble = null) => {
       const [job] = await q('select * from public.claim_direction()');
-      await q('select public.finish_direction($1, $2, $3)', [job.id, trouble ? null : { title: 'Eye', design: { scenes: [{ key: 'photo/eye.jpg' }] } }, trouble]);
+      await q('select public.finish_direction($1, $2, $3)', [job.id, trouble ? null : { title: 'Eye', design: { scenes: [{ key: 'photo/eye.jpg', extras: [{ key: 'photo/second.jpg' }] }] } }, trouble]);
     };
     const left = async () => {
       await as(U.alice);
@@ -701,6 +701,7 @@ test('film plans: a monthly allowance, private, and a failure costs nothing', ()
     await server();
     await q(`insert into public.files (key, owner_id, kind, credit, created_at) values
       ('photo/eye.jpg', '${U.alice}', 'photo', 'Al, CC BY 2.0', now() - interval '3 days'),
+      ('photo/second.jpg', '${U.alice}', 'photo', '', now() - interval '3 days'),
       ('photo/spare.jpg', '${U.alice}', 'photo', '', now() - interval '3 days'),
       ('thumbnail/old.jpg', '${U.alice}', 'thumbnail', '', now() - interval '31 days')`);
     assert.deepEqual((await q('select public.unused_files() as key')).map((r) => r.key).sort(), ['photo/spare.jpg', 'thumbnail/old.jpg']);

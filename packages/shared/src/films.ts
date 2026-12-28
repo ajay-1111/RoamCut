@@ -2,6 +2,16 @@
 /** How films are timed and priced. The API measures again; this is what people see first. */
 
 export type FilmFormat = 'REEL' | 'VLOG';
+/** The styles a film can be made in. A test compares them with core/looks.py. */
+export const looks = {
+  documentary: { name: 'Documentary', about: 'Paper cut-outs joined by red thread' },
+  romance: { name: 'Romance', about: 'Soft photos, handwriting and slow light' },
+  funny: { name: 'Funny', about: 'Comic stickers, big pops and quick jumps' },
+  travel: { name: 'Travel', about: 'A map, a route line and postcards' },
+  science: { name: 'Science', about: 'Blueprint lines, labels and measurements' },
+  cinema: { name: 'Cinema', about: 'Full-screen pictures with quiet, elegant titles' },
+} as const;
+export type LookName = keyof typeof looks;
 export type Tier = 'FREE' | 'TRIP_PASS' | 'STARTER' | 'CREATOR' | 'STUDIO';
 export type Plan = {
   monthly_minor?: number; yearly_minor?: number; price_minor?: number; days?: number;
