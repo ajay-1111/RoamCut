@@ -8,7 +8,7 @@ test('the phone and the API time speech the same way', () => {
   const python = readFileSync(new URL('../../../apps/api/src/roamcut_api/core/films.py', import.meta.url), 'utf8');
   assert.equal(Number(/LETTERS_A_SECOND = ([\d.]+)/.exec(python)[1]), pace.lettersASecond);
   assert.deepEqual(/LEAD, GAP, TAIL = (.+)/.exec(python)[1].split(', ').map(Number), [pace.lead, pace.gap, pace.tail]);
-  assert.equal(sceneLength(4, [{ text: 'x'.repeat(290) }]), 20.5);
+  assert.equal(sceneLength(4, [{ text: 'x'.repeat(290) }]).toFixed(2), '20.18');
   assert.equal(sceneLength(4, [{ text: '  ' }]), 4);
 });
 

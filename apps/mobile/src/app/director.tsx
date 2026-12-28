@@ -1,6 +1,6 @@
 // RoamCut. Author: Ajay Reddy Gopu
 import type { Tables } from '@roamcut/database';
-import { palette, planNames, sayLength, type FilmFormat, type LookName, type MoodName } from '@roamcut/shared';
+import { palette, planNames, sayLength, sceneLength, type FilmFormat, type LookName, type MoodName } from '@roamcut/shared';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -218,7 +218,7 @@ export default function Director() {
       {ready.length > 0 && (
         <Rise order={7} style={{ gap: 4 }}>
           <Title small>Written before</Title>
-          {ready.slice(0, 4).map((d) => <Row key={d.id} icon="wand" name={(d.answer as unknown as Answer).title} about={sayLength(Math.round((d.answer as unknown as Answer).design.length ?? 0))} onPress={() => setDirection(d)} />)}
+          {ready.slice(0, 4).map((d) => <Row key={d.id} icon="wand" name={(d.answer as unknown as Answer).title} about={sayLength(Math.round((d.answer as unknown as Answer).design.scenes.reduce((sum, s) => sum + sceneLength(s.seconds, s.lines), 0)))} onPress={() => setDirection(d)} />)}
         </Rise>
       )}
     </Screen>

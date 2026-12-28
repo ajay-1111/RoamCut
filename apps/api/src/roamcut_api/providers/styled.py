@@ -29,6 +29,8 @@ MOVES = {"pan": 0.62, "whip": 0.34, "fade": 0.7, "zoom": 0.5}
 # Scenes lie on one large table, and the camera takes these steps between them.
 PATH = ((1.0, 0.0), (0.0, 1.0), (1.0, 0.0), (0.0, -1.0))
 THREAD = (176, 26, 32)
+# Seconds for one picture to melt into another in the same scene.
+SWAP = 0.35
 
 
 @dataclass
@@ -45,6 +47,8 @@ class Item:
     lift: float = 1
     # For a clip: gives the picture for a moment.
     film: Callable[[float], Sprite | None] | None = None
+    # When it goes, for a label that belongs to a picture which is replaced.
+    until: float = math.inf
 
 
 @dataclass
@@ -53,9 +57,10 @@ class Page:
 
     seconds: float
     items: list[Item] = field(default_factory=list)
-    # A picture that fills the screen, and its subject on a nearer layer.
+    # A picture that fills the screen.
     full: Art | None = None
-    near: tuple[Art, Art] | None = None
+    # More pictures that take its place, and when.
+    more: list[tuple[float, Art]] = field(default_factory=list)
     film: Callable[[float], Art | None] | None = None
     # Where the thread is pinned, and a ring of marker pen: middle, size and when.
     pin: tuple[float, float] = (0, 0)
@@ -99,11 +104,13 @@ class StyledFilms(FfmpegFilms):
             pages = []
             for i, shot in enumerate(plan.shots):
                 photos = [await self._open(folder, i, shot, load)]
-                masks = [await self._subject(photos[0], shot.cut, shot.focus, subject)]
+                paper_ = studio.on_paper(shot)
+                masks = [await self._subject(photos[0], shot.cut and paper_, shot.focus, subject)]
                 for extra in shot.extras:
                     data = await load(extra.key)
                     photos.append(await asyncio.to_thread(read_photo, data))
-                    masks.append(await self._subject(photos[-1], extra.cut, extra.focus, subject))
+                    cut = extra.cut and paper_
+                    masks.append(await self._subject(photos[-1], cut, extra.focus, subject))
                 pages.append(await asyncio.to_thread(studio.lay_out, i, shot, photos, masks))
             clips = [await self._clip_sound(folder, i, s) for i, s in enumerate(plan.shots)]
             result = folder / "film.mp4"
@@ -231,6 +238,12 @@ class _Studio:
 
     # --- Laying out a scene ---
 
+    def on_paper(self, shot: Shot) -> bool:
+        """Say whether a scene is made of paper. Otherwise its real photos fill the screen."""
+        if self.look.paper == "black":
+            return False
+        return shot.cut or (self.still and bool(shot.extras))
+
     def lay_out(self, i: int, shot: Shot, photos: list[Art], masks: list[Art | None]) -> Page:
         """Decide where everything in a scene goes and when it arrives."""
         look, page = self.look, Page(shot.seconds)
@@ -239,12 +252,11 @@ class _Studio:
             dict.fromkeys(c for c in (shot.credit, *(e.credit for e in shot.extras)) if c)
         )
         focuses = [shot.focus, *(extra.focus for extra in shot.extras)]
-        fills = look.full_every and i % look.full_every == look.full_every - 1
         if shot.quote and not self.still:
-            self._paragraph(page, i, shot, shot.quote, photos, masks)
+            self._paragraph(page, i, shot, shot.quote, photos, masks, focuses)
             shot = replace(shot, stamp="", note="", circle=None)
-        elif len(photos) == 1 and (fills or look.full_every == 1):
-            self._fill_screen(page, i, shot, photos[0], masks[0])
+        elif not self.on_paper(shot):
+            self._fill_screen(page, i, shot, photos, focuses)
         elif len(photos) == 1:
             self._one_piece(page, i, shot, photos[0], masks[0])
         else:
@@ -296,28 +308,22 @@ class _Studio:
 
         return read
 
-    def _fill_screen(self, page: Page, i: int, shot: Shot, photo: Art, mask: Art | None) -> None:
-        """Fill the screen with one picture, with its subject on a nearer layer."""
+    def _fill_screen(
+        self, page: Page, i: int, shot: Shot, photos: list[Art], focuses: list[float]
+    ) -> None:
+        """Fill the screen with one real picture after another, in step with the voice."""
+        photo = photos[0]
         w, h = int(self.w * 1.16), int(self.h * 1.16)
         page.full = paper.fit(photo, w, h, shot.focus)
         if not shot.photo:
             page.film = self._reader(i, shot, (self.w, self.h))
-        elif mask is not None:
-            near = cv2.resize(mask, (photo.shape[1], photo.shape[0]))
-            near = paper.fit(cv2.merge([near] * 3), w, h, shot.focus)[..., 0]
-            if 0.02 < (near > 128).mean() < 0.6:
-                near = cv2.GaussianBlur(near, (0, 0), 1.2 * self.unit)
-                # Paint over the subject behind itself, so it does not appear twice.
-                small = cv2.resize(
-                    page.full, None, fx=0.125, fy=0.125, interpolation=cv2.INTER_AREA
-                )
-                hole = cv2.dilate(cv2.resize(near, small.shape[1::-1]), np.ones((9, 9), np.uint8))
-                patch = cv2.inpaint(small, (hole > 40).astype(np.uint8), 5, cv2.INPAINT_TELEA)
-                patch = cv2.GaussianBlur(cv2.resize(patch, (w, h)), (0, 0), 4 * self.unit)
-                soft = cv2.GaussianBlur(cv2.resize(hole, (w, h)), (0, 0), 9 * self.unit)
-                subject = paper.cut(page.full, near)
-                page.near = (subject.art, subject.mask)
-                page.full = paper._over(page.full, patch, soft)
+        starts = sentence_starts(shot)[-len(photos) :]
+        for n in range(1, len(photos) if not self.still else 1):
+            at = shot.seconds * n / len(photos)
+            # A new sentence is the natural moment for a new picture.
+            if len(starts) == len(photos) and 1 < starts[n] < shot.seconds - 1:
+                at = starts[n] - 0.1
+            page.more.append((at, paper.fit(photos[n], w, h, focuses[n])))
         page.pin = self._spot(0.5, 0.5)
         if shot.circle and self.look.line != "none":
             x, y = self._on_photo(photo, shot, (w, h), *shot.circle)
@@ -407,10 +413,20 @@ class _Studio:
         quote: Quote,
         photos: list[Art],
         masks: list[Art | None],
+        focuses: list[float],
     ) -> None:
         """A picture with a paragraph from its source, and a highlighter that follows the voice."""
         w, h = self.w, self.h
         side = 1 if i % 2 else -1
+        if not self.on_paper(shot):
+            # The cutting lies over the real picture.
+            self._fill_screen(page, i, shot, photos, focuses)
+            place = self._spot(0.5, 0.52)
+            wide, most = (
+                (int(w * 0.92), int(h * 0.4)) if self.tall else (int(w * 0.62), int(h * 0.6))
+            )
+            self._cutting(page, i, shot, quote, place, wide, most)
+            return
         if self.tall:
             spot, size = self._spot(0.5, 0.345), (int(w * 0.86), int(h * 0.30))
             place, wide, most = self._spot(0.5, 0.625), int(w * 0.94), int(h * 0.36)
@@ -425,6 +441,21 @@ class _Studio:
         if not shot.photo:
             back.film = self._framed_clip(i, shot, size)
         page.items.append(back)
+        page.sounds.append((0.12, "paper"))
+        self._cutting(page, i, shot, quote, place, wide, most)
+        page.pin = (spot[0] - size[0] * 0.36 * side, spot[1] - size[1] * 0.42)
+
+    def _cutting(
+        self,
+        page: Page,
+        i: int,
+        shot: Shot,
+        quote: Quote,
+        place: tuple[float, float],
+        wide: int,
+        most: int,
+    ) -> None:
+        """Lay down a paragraph, and highlight its words as they are read."""
         sheet = paper.cutting(quote, wide, most, self.look, i)
         said = sentence_starts(shot)
         # It starts once the paper has landed and the voice has reached the point.
@@ -439,10 +470,9 @@ class _Studio:
                 steps[step] = sheet.marked(step / 60)
             return steps[step]
 
-        angle = -0.9 * side if self.look.steps < 30 else 0
+        angle = (-0.9 if i % 2 else 0.9) if self.look.steps < 30 else 0
         page.items.append(Item(sheet.sprite, *place, angle, 1.2, 0.3, "drop", 1.8, picture))
-        page.sounds += [(0.12, "paper"), (0.4, "paper"), (start, "scribble")]
-        page.pin = (spot[0] - size[0] * 0.36 * side, spot[1] - size[1] * 0.42)
+        page.sounds += [(0.4, "paper"), (start, "scribble")]
 
     def _several(
         self,
@@ -575,9 +605,10 @@ class _Studio:
             sprite = paper.typed(shot.note, size, look, 25 if self.tall else 24, i)
             left = bool(i % 2)
             x, y = self._spot(0.31 if left else 0.69, 0.715) if self.tall else self._spot(0.2, 0.68)
-            at = min(1.5, shot.seconds * 0.42)
+            at = min(0.8, shot.seconds * 0.3)
             angle = (2.4 if left else -2.2) if look.steps < 30 else 0
-            page.items.append(Item(sprite, x, y, angle, 1.22, at, "drop", 1.3))
+            until = page.more[0][0] + SWAP / 2 if page.more else math.inf
+            page.items.append(Item(sprite, x, y, angle, 1.22, at, "slide", 1.3, until=until))
             page.sounds.append((at + 0.08, "paper"))
         if shot.stamp:
             size = int(min(self.w, self.h) * (0.105 if len(shot.stamp) < 8 else 0.07))
@@ -635,7 +666,7 @@ class _Studio:
                 at += 1
             canvas = self._moment(pages, starts, at, t)
             canvas = cv2.multiply(canvas, self._corners, scale=1 / 255)
-            level = 0.055 if self.look.steps < 30 else 0.045
+            level = 0.03
             grain = self._grain[(n // 2) % len(self._grain)]
             canvas = cv2.addWeighted(canvas, 1, grain, level, -128 * level)
             self._captions(canvas, pages[at], t - starts[at])
@@ -773,25 +804,28 @@ class _Studio:
     def _filled(
         self, canvas: Art, page: Page, t: float, i: int, middle: tuple[float, float], zoom: float
     ) -> None:
-        """Draw a picture that fills the screen, moving slowly, with its subject nearer to us."""
+        """Draw the picture that fills the screen, moving slowly, or melting into the next."""
         assert page.full is not None  # noqa: S101 - checked by the caller
-        part = min(max(t / page.seconds, 0), 1.05)
-        art = page.full
-        slide = (part - 0.5) * 0.05 * self.w * (1 if i % 2 else -1)
         closer = self._closer(page, t)
-        grow = (1 + 0.05 * part + 0.12 * closer) * zoom
-        if page.film:
-            still = page.film(max(t, 0))
-            if still is not None:
-                art, slide, grow = still, 0, max(1.0, zoom)
-        flat = np.full(art.shape[:2], 255, np.uint8)
-        base = Sprite(art, flat, flat[:2, :2])
-        paper.lay(canvas, base, paper.place(base, middle[0] + slide, middle[1], grow), 1, 0)
-        if page.near:
-            near = Sprite(*page.near, flat[:2, :2])
-            grow = (1.0 + 0.105 * part + 0.17 * closer) * zoom
-            spot = (middle[0] + slide * 1.5, middle[1] + self.h * 0.006 * part)
-            paper.lay(canvas, near, paper.place(near, *spot, grow), 1, 0)
+        turns = [(0.0, page.full), *page.more]
+        now = max(n for n, (at, _) in enumerate(turns) if at <= max(t, 0))
+        for n in range(max(now - 1, 0), now + 1):
+            at, art = turns[n]
+            seen = ease((t - at) / SWAP) if n else 1.0
+            if n < now and t - turns[now][0] >= SWAP:
+                continue
+            until = turns[n + 1][0] if n + 1 < len(turns) else page.seconds
+            part = min(max((t - at) / (until - at), 0), 1.2)
+            slide = (part - 0.5) * 0.05 * self.w * (1 if (i + n) % 2 else -1)
+            grow = (1 + 0.05 * part + 0.12 * closer) * zoom
+            if page.film and not n:
+                still = page.film(max(t, 0))
+                if still is not None:
+                    art, slide, grow = still, 0, max(1.0, zoom)
+            flat = np.full(art.shape[:2], 255, np.uint8)
+            base = Sprite(art, flat, flat[:2, :2])
+            place = paper.place(base, middle[0] + slide, middle[1], grow)
+            paper.lay(canvas, base, place, seen, 0)
         # Darken the top and foot, where the words go.
         if page.items or page.captions:
             down = round(middle[1] - self.h / 2)
@@ -828,7 +862,7 @@ class _Studio:
         steps = self.look.steps
         now = t if steps >= 30 else math.floor(t * steps) / steps
         since = now - item.at
-        if since < 0:
+        if since < 0 or t >= item.until:
             return
         sprite = item.sprite
         if item.film:
@@ -1011,6 +1045,7 @@ class _Studio:
         """Mix voices, clip sound, small effects and music, with music low while people speak."""
         total = sum(page.seconds for page in pages) + 1
         out = np.zeros(int(total * RATE), np.float32)
+        quiet_until = 0
         level = np.ones_like(out) * 0.5
         spoken = any(shot.voice for shot in self.plan.shots)
 
@@ -1029,7 +1064,10 @@ class _Studio:
             if shot.voice:
                 voice = _read_wav(shot.voice)
                 add(voice, at, 1.15)
-                level[int(at * RATE) : int(at * RATE) + len(voice)] = 0.2
+                start, end = int(at * RATE), int(at * RATE) + len(voice)
+                # The music stays down between scenes, so it never swells into a short breath.
+                level[quiet_until if start - quiet_until < RATE else start : end] = 0.2
+                quiet_until = end
             quiet = 0.62 if spoken else 0.9
             for when, kind in page.sounds:
                 if when < page.seconds:

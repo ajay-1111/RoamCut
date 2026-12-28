@@ -2,8 +2,10 @@
 """Makes a short film and a thumbnail in every style, and checks what styles may claim."""
 
 import json
+import math
 import shutil
 import subprocess
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -18,7 +20,7 @@ from roamcut_api.providers.cutouts import OnnxCutouts
 from roamcut_api.providers.paper import FONTS, cutting, font_for, rows_for
 from roamcut_api.providers.ports import Extra, FilmPlan, Quote, Shot, Words
 from roamcut_api.providers.registry import Registry
-from roamcut_api.providers.styled import split_captions
+from roamcut_api.providers.styled import _Studio, split_captions
 from roamcut_api.shared.errors import ProviderNotReady, ProviderRejected
 from tests.test_directions import FACTS, SHOWN, answer, brief
 from tests.test_films import recording
@@ -118,11 +120,13 @@ def test_headings_stamps_and_notes_need_sources_too() -> None:
         "stamp": "135",
         "note": "It has 1,600 seats",
     }
-    good["scenes"][0] |= {"cut": True, "circle": {"x": 2, "y": 0.5}, "sources": [1]}
+    good["scenes"][1] |= {"cut": True, "picture": 1}
+    good["scenes"][0] |= {"picture": 2, "cut": True, "circle": {"x": 2, "y": 0.5}, "sources": [1]}
     good["look"] = "science"
     plan = read_answer(good, brief(), FACTS, SHOWN)
     first = plan.design.scenes[0]
-    assert (first.heading, first.stamp, first.cut) == ("Very tall indeed", "135", True)
+    assert (first.heading, first.stamp, first.cut) == ("Very tall indeed", "135", False)
+    assert plan.design.scenes[1].cut, "paper is for later scenes, and rare"
     assert first.circle == (1, 0.5), "a spot outside the picture moves to its edge"
     assert plan.design.look == "science"
     assert read_answer(good, brief(look="funny"), FACTS, SHOWN).design.look == "funny"
@@ -189,3 +193,19 @@ def test_a_highlighter_runs_along_the_right_words() -> None:
     assert (half != before)[box[1] : box[3], box[0] : left].any()
     assert not (half != before)[box[1] : box[3], right:].any(), "it has not got there yet"
     assert (done != before)[box[1] : box[3], right:].any()
+
+
+def test_real_photos_fill_the_screen_and_labels_leave_with_their_picture() -> None:
+    shot = Shot("a", True, 0, 0, 6, note="An old print", extras=(Extra("b"),))
+    studio = _Studio(
+        FilmPlan(270, 480, (shot,), look="documentary"), LOOKS["documentary"], "", Path()
+    )
+    photos = [np.full((600, 800, 3), shade, np.uint8) for shade in (60, 200)]
+    page = studio.lay_out(1, shot, photos, [None, None])
+    assert page.full is not None
+    [(at, _)] = page.more
+    [note] = [item for item in page.items if item.until < math.inf]
+    assert at < note.until < shot.seconds
+    early, late = (studio._draw([(page, t, 1, (0, 0), 1.0)])[240, 135, 0] for t in (at - 0.2, 5.5))
+    assert early < 100 < late, "the second photo takes the place of the first"
+    assert studio.on_paper(replace(shot, cut=True)), "paper only where it is asked for"

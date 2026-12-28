@@ -76,7 +76,7 @@ export async function sendFilm(draft: Draft, make: 'preview' | 'film', filmId: s
 const styling = ({ cut = false, heading = '', stamp = '', note = '', circle = null, extras = [], quote = null }: Styling): Required<Styling> => ({ cut, heading, stamp, note, circle, extras, quote });
 const round = (n: number) => Math.round(n * 1000) / 1000;
 
-export type SavedDesign = { look?: LookName | null; opening?: Opening; mood?: MoodName | null; headline?: string; length?: number | null; music: Exclude<Music, 'none'> | null; captions: boolean; keep_sound: boolean; scenes: ({ key: string; kind: 'clip' | 'photo'; start: number; seconds: number; fill?: boolean; focus?: number; lines: { voice: string; text: string }[] } & Styling)[] };
+export type SavedDesign = { look?: LookName | null; opening?: Opening; mood?: MoodName | null; headline?: string; music: Exclude<Music, 'none'> | null; captions: boolean; keep_sound: boolean; scenes: ({ key: string; kind: 'clip' | 'photo'; start: number; seconds: number; fill?: boolean; focus?: number; lines: { voice: string; text: string }[] } & Styling)[] };
 /** Turns a saved film back into something that can be edited. */
 export async function openFilm(film: Pick<Tables<'films'>, 'title' | 'format' | 'design'>, voices: Voice[]): Promise<Draft> {
   const saved = film.design as unknown as SavedDesign;

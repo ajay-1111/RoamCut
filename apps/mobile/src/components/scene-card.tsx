@@ -38,7 +38,7 @@ export function SceneCard({ scene, number, last, open, cast, speaking, styled, o
           {scene.kind === 'photo' ? (
             <>
               <Image source={{ uri: scene.uri }} resizeMode="contain" style={styles.photo} />
-              <Choices options={PHOTO_TIMES} value={String(seconds)} onChange={(v) => onChange({ seconds: Number(v) })} />
+              {words ? <Body>This picture stays for as long as its words, so the voice never stops.</Body> : <Choices options={PHOTO_TIMES} value={String(seconds)} onChange={(v) => onChange({ seconds: Number(v) })} />}
             </>
           ) : (
             <>
@@ -52,7 +52,7 @@ export function SceneCard({ scene, number, last, open, cast, speaking, styled, o
               <Field label="Stamp, such as a year" maxLength={14} value={scene.stamp ?? ''} onChangeText={(stamp) => onChange({ stamp })} />
               <Field label="Typed note" maxLength={80} value={scene.note ?? ''} onChangeText={(note) => onChange({ note })} />
               {scene.quote && <View style={{ gap: 8 }}><Body>{`Shows a paragraph from ${scene.quote.publisher}, with “${scene.quote.highlight}” highlighted.`}</Body><Pill small label="Take the paragraph out" onPress={() => onChange({ quote: null })} /></View>}
-              {scene.kind === 'photo' && <Switch name="Cut out the subject" about="Best with one clear thing in the picture" on={!!scene.cut} onChange={(cut) => onChange({ cut })} />}
+              {scene.kind === 'photo' && <Switch name="Show it as a paper cut-out" about="Off fills the screen with the real photo" on={!!scene.cut} onChange={(cut) => onChange({ cut })} />}
             </>
           ) : <Switch name="Fill the screen" about="Off shows the whole picture with a soft surround" on={!!scene.fill} onChange={(fill) => onChange({ fill })} />}
           {speaking && lines.map((line, i) => (

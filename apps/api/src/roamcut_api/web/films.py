@@ -12,6 +12,7 @@ from fontTools.ttLib import TTFont  # type: ignore[import-untyped]
 
 from roamcut_api.core.beats import make_beat
 from roamcut_api.core.films import (
+    ENDING,
     SHAPES,
     SPARE,
     Design,
@@ -20,7 +21,7 @@ from roamcut_api.core.films import (
     caption_times,
     join_lines,
     scene_length,
-    slack,
+    trim_quiet,
 )
 from roamcut_api.core.moods import MOODS
 from roamcut_api.providers.ffmpeg import FONT
@@ -125,11 +126,9 @@ async def _make(services: Services, film: dict[str, Any]) -> Made:
     if not stop_after and total > film["paid_seconds"] * SPARE:
         raise ProviderRejected(f"The voices make it {total:.0f} seconds long. Shorten the script")
 
-    if design.length and not stop_after:
-        # Never longer than what has been paid for.
-        aim = min(design.length, float(film["paid_seconds"]))
-        lengths = slack([shot.seconds for shot in shots], [shot.photo for shot in shots], aim)
-        shots = [replace(s, seconds=round(n, 3)) for s, n in zip(shots, lengths, strict=True)]
+    if shots[-1].voice and not stop_after:
+        # A moment to take in the last words before the film ends.
+        shots[-1] = replace(shots[-1], seconds=round(shots[-1].seconds + ENDING, 3))
 
     plan = FilmPlan(
         width=width,
@@ -192,7 +191,7 @@ async def _shot(
     recordings = [
         await _speak(services, owner, line.voice, line.text, direction) for line in scene.lines
     ]
-    speech = join_lines(recordings)
+    speech = join_lines([trim_quiet(recording) for recording in recordings])
     captions: list[Words] = []
     if speech and design.captions:
         for line, (start, end) in zip(scene.lines, speech.times, strict=True):

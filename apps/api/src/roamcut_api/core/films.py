@@ -8,6 +8,7 @@ import wave
 from dataclasses import dataclass
 from typing import Annotated, Literal
 
+import numpy as np
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from roamcut_api.core.beats import Style
@@ -22,8 +23,13 @@ type Format = Literal["REEL", "VLOG"]
 LETTERS_A_SECOND = 14.5
 # A figure is one letter to write but several to say, and a comma or full stop is a breath.
 SLOW = 4
-# Quiet before the first line, between lines and after the last.
-LEAD, GAP, TAIL = 0.15, 0.3, 0.35
+# Quiet before the first line, between lines and after the last. Together they are one short
+# breath, so the voice carries on from scene to scene and nobody is left waiting.
+LEAD, GAP, TAIL = 0.08, 0.2, 0.1
+# How long the last picture stays once everything has been said.
+ENDING = 0.8
+# Quiet inside a recording: what is left at each end, and the longest pause within a line.
+EDGE, LONGEST_PAUSE = 0.03, 0.4
 # How far a real voice may run past the estimate before the film is refused.
 SPARE = 1.12
 SHAPES: dict[Format, tuple[int, int]] = {"REEL": (9, 16), "VLOG": (16, 9)}
@@ -94,8 +100,6 @@ class Design(BaseModel):
     captions: bool = True
     # Large words over the opening scene.
     headline: str = Field(default="", max_length=60)
-    # The length to aim for. Photos stay a little longer when the voices are quick.
-    length: float | None = Field(default=None, ge=1, le=420)
     # The style it is made in, and how it opens. Without a style, pictures simply fill the frame.
     look: LookName | None = None
     opening: Opening = "slam"
@@ -129,8 +133,8 @@ def letters_said(text: str) -> int:
 
 
 def scene_length(shown: float, spoken: float) -> float:
-    """A scene lasts as long as its picture or its words, whichever is longer."""
-    return max(shown, spoken + TAIL) if spoken else shown
+    """Words set the pace. A picture without any lasts as long as its maker chose."""
+    return spoken + TAIL if spoken else shown
 
 
 def estimate(design: Design) -> float:
@@ -153,6 +157,36 @@ class Speech:
     seconds: float
     # When each line starts and ends.
     times: tuple[tuple[float, float], ...]
+
+
+def trim_quiet(recording: bytes) -> bytes:
+    """Take out the silence around a recording, and shorten any long pause inside it."""
+    with wave.open(io.BytesIO(recording)) as file:
+        shape = file.getparams()
+        raw = file.readframes(file.getnframes())
+    if shape.sampwidth != 2:
+        return recording
+    sound = np.frombuffer(raw[: len(raw) // 2 * 2], "<i2")
+    step = shape.framerate // 100 * shape.nchannels
+    pieces = len(sound) // step
+    if not pieces:
+        return recording
+    loud = np.abs(sound[: pieces * step].reshape(pieces, step).astype(np.float32)).mean(1)
+    heard = np.flatnonzero(loud > np.percentile(loud, 95) * 0.03)
+    if not len(heard):
+        return recording
+    keep = np.zeros(pieces, bool)
+    edge, half = round(EDGE * 100), round(LONGEST_PAUSE * 50)
+    keep[max(heard[0] - edge, 0) : heard[-1] + 1 + edge] = True
+    for before, after in zip(heard, heard[1:], strict=False):
+        if after - before > half * 2:
+            keep[before + half : after - half] = False
+    kept = sound[: pieces * step].reshape(pieces, step)[keep]
+    result = io.BytesIO()
+    with wave.open(result, "wb") as made:
+        made.setparams(shape)
+        made.writeframes(kept.tobytes())
+    return result.getvalue()
 
 
 def join_lines(recordings: list[bytes]) -> Speech | None:
@@ -189,15 +223,6 @@ def _even_rows(text: str, across: int) -> str:
             break
         rows = tighter
     return "\n".join(rows)
-
-
-def slack(seconds: list[float], photos: list[bool], length: float) -> list[float]:
-    """Stretch photos evenly, by at most a second and a half each, to reach a length."""
-    short = length - sum(seconds)
-    if short <= 0 or not any(photos):
-        return seconds
-    more = min(short / sum(photos), 1.5)
-    return [s + more if photo else s for s, photo in zip(seconds, photos, strict=True)]
 
 
 def caption_times(text: str, start: float, end: float, across: int) -> list[Words]:
