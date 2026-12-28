@@ -4,7 +4,6 @@ import { useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import { api } from '@/lib/api';
 import type { Draft } from '@/lib/films';
-import { lend } from '@/lib/folder';
 import { shareClip } from '@/lib/media';
 import { Choices, Field, Notice, Pill } from './ui';
 
@@ -37,8 +36,7 @@ export function ThumbnailMaker({ format, words: first, ideas = [], from, url: re
     setWords(next);
     setBusy(true);
     setProblem('');
-    const lent = await lend([from.key, ...from.extras.map((e) => e.key)]);
-    const answer = lent.ok ? await api<{ url: string }>('POST', '/v1/thumbnails', { ...from, words: next, format }) : lent;
+    const answer = await api<{ url: string }>('POST', '/v1/thumbnails', { ...from, words: next, format });
     setBusy(false);
     if (answer.ok) setMade(answer.data.url);
     else setProblem(answer.message);

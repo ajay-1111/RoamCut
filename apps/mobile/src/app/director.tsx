@@ -332,7 +332,7 @@ const IDEAS = ['Make it funnier', 'Start with something more surprising', 'Use s
 
 /** Where people say what to change, in their own words, as often as their plan allows. */
 function Editor({ direction, left, lengths, onOpen }: { direction: Direction; left: number; lengths: number[]; onOpen: (next: Direction) => void }) {
-  const brief = direction.brief as unknown as { seconds: number; uploads?: { key: string }[] };
+  const brief = direction.brief as unknown as { seconds: number };
   const [wish, setWish] = useState('');
   const [seconds, setSeconds] = useState(brief.seconds);
   const [fresh, setFresh] = useState(false);
@@ -344,7 +344,7 @@ function Editor({ direction, left, lengths, onOpen }: { direction: Direction; le
   async function send() {
     setBusy(true);
     setProblem('');
-    const answer = await changeFilm(direction.id, wish.trim(), seconds, fresh, (brief.uploads ?? []).map((u) => u.key));
+    const answer = await changeFilm(direction.id, wish.trim(), seconds, fresh);
     if (answer.ok) {
       const { data } = await supabase.from('directions').select('*').eq('id', answer.data.id).maybeSingle();
       if (data) return onOpen(data);

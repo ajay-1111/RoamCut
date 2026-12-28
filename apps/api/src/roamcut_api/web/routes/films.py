@@ -159,7 +159,10 @@ async def check_files(keys: set[str], person: PersonDep, services: Services) -> 
         limit="1000",
     )
     if any(row.get("on_phone_at") for row in rows if row["key"] in keys):
-        raise HTTPException(409, "The pictures are on the phone that made this. Open it there")
+        raise HTTPException(
+            409,
+            "Those pictures were deleted once their film was finished. Start a new film with them",
+        )
     if not keys <= {row["key"] for row in rows}:
         raise HTTPException(404, "One of the clips has gone. Add it again")
 

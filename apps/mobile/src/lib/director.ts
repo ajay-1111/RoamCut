@@ -3,7 +3,6 @@ import type { FilmFormat, LookName, MoodName } from '@roamcut/shared';
 import type { IconName } from '@/components/icon';
 import { api, type Result } from './api';
 import type { SavedDesign, Scene } from './films';
-import { keep, lend } from './folder';
 import { upload } from './media';
 import type { Point } from './place';
 
@@ -31,7 +30,6 @@ export async function askDirector(brief: Brief, own: Scene[], onStep: (words: st
       const sent = await upload(file.uri, file.kind);
       if (!sent.ok) return sent;
       file.key = sent.data;
-      await keep(sent.data, file.uri);
     }
     uploads.push({ key: file.key, kind: file.kind });
   }
@@ -40,9 +38,8 @@ export async function askDirector(brief: Brief, own: Scene[], onStep: (words: st
 }
 
 /** Asks for a change in the maker's own words. Returns the new plan's ID. */
-export async function changeFilm(id: string, wish: string, seconds: number, newPictures: boolean, uploads: string[]): Promise<Result<{ id: string }>> {
-  const lent = await lend(uploads);
-  return lent.ok ? api('POST', `/v1/directions/${id}/edits`, { wish, seconds, new_pictures: newPictures }) : lent;
+export async function changeFilm(id: string, wish: string, seconds: number, newPictures: boolean): Promise<Result<{ id: string }>> {
+  return api('POST', `/v1/directions/${id}/edits`, { wish, seconds, new_pictures: newPictures });
 }
 
 /** The planned film with a different opening line. */

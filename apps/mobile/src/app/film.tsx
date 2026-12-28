@@ -104,21 +104,22 @@ export default function FilmMaker() {
   // A finished film needs a private link before it can play.
   const key = film?.status === 'READY' ? (film.preview ? film.preview_key : film.film_key) : null;
   useEffect(() => {
-    if (!key) return;
+    if (!key || !film) return;
+    const here = film.preview ? null : onPhone(film);
+    if (here) return setLink({ key, url: here });
     void find(key).then((answer) => {
       if (answer.ok) setLink({ key, url: answer.data });
       else setNotice({ text: answer.message, error: true });
     });
-  }, [key]);
+  }, [key, film]);
 
-  // A finished film moves to this phone, and then our copies are deleted.
+  // A finished film moves to this phone. Then everything that went into it is deleted.
   useEffect(() => {
     if (!hasFolder || !film || film.preview || !film.film_key || film.status !== 'READY') return;
     const mine = film.film_key;
     setSaved('saving');
-    void keepFilm(film).then((kept) => {
-      setSaved(kept ? 'yes' : 'no');
-      const here = onPhone(mine);
+    void keepFilm(film).then((here) => {
+      setSaved(here ? 'yes' : 'no');
       if (here) setLink({ key: mine, url: here });
     });
   }, [film]);
@@ -210,7 +211,7 @@ export default function FilmMaker() {
   }
 
   const kept = hasFolder
-    ? { saving: 'Saving it to the RoamCut folder on this phone.', yes: 'It is in the RoamCut folder on this phone, and we have deleted our copies.', no: `We could not save it to this phone, so we keep it for ${plans?.keep_days ?? 7} days.` }[saved]
+    ? { saving: 'Saving it to the RoamCut folder on this phone.', yes: 'Your film is in the RoamCut folder on this phone. Everything used to make it has been deleted.', no: `We could not save it to this phone, so we keep it for ${plans?.keep_days ?? 7} days.` }[saved]
     : `Kept here for ${plans?.keep_days ?? 7} days, so download it.`;
   const allowance = left && (
     <Text style={styles.left}>{`${planNames[left.tier]}: ${inPlan} ${reel ? 'reel' : 'vlog'}${inPlan === 1 ? '' : 's'} left${inPlan ? `, up to ${sayLength((reel ? left.reel_seconds : left.vlog_seconds))}` : ''}${spare ? `, plus ${spare} extra` : ''}.`}</Text>

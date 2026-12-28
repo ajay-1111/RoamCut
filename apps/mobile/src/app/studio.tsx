@@ -9,7 +9,7 @@ import { Art } from '@/components/art';
 import { Clip } from '@/components/clip';
 import { card, Body, font, Notice, Panel, Pill, Rise, Row, Screen, Switch, Title } from '@/components/ui';
 import { api } from '@/lib/api';
-import { forgetFilm, keptFilms, onPhone, type KeptFilm } from '@/lib/folder';
+import { forgetFilm, isSame, keptFilms, type KeptFilm } from '@/lib/folder';
 import { shareClip } from '@/lib/media';
 import { useSession } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
@@ -40,7 +40,7 @@ export default function Studio() {
     if (work.error) setProblem('We could not load your work. Try again.');
     setItems(work.data ?? []);
     setFilms(made.data ?? []);
-    setKept(keptFilms().filter((k) => !made.data?.some((f) => f.id === k.id)));
+    setKept(keptFilms().filter((k) => !made.data?.some((f) => isSame(k, f.id))));
     const totals: Record<string, number> = {};
     for (const p of paid.data ?? []) totals[p.currency] = (totals[p.currency] ?? 0) + p.amount_minor - p.fee_minor;
     setEarned(totals);
@@ -114,13 +114,13 @@ export default function Studio() {
         <Rise order={2} style={{ gap: 4 }}>
           <Title small>On this phone</Title>
           {kept.map((f) => (
-            <View key={f.id}>
-              <Row icon="film" name={f.title} about="In your RoamCut folder" onPress={() => setOpen(open?.id === f.id ? null : { id: f.id })} />
-              {open?.id === f.id && (
+            <View key={f.uri}>
+              <Row icon="film" name={f.title} about="In your RoamCut folder" onPress={() => setOpen(open?.id === f.film ? null : { id: f.film })} />
+              {open?.id === f.film && (
                 <View style={styles.open}>
-                  <Clip uri={onPhone(f.key)!} muted={false} style={{ alignSelf: 'center', aspectRatio: f.format === 'REEL' ? 9 / 16 : 16 / 9, ...(f.format === 'REEL' ? { height: 420 } : { width: '100%' }) }} />
-                  <Pill kind="solid" label="Share it" onPress={() => void shareClip(onPhone(f.key)!)} />
-                  <Pill kind="outline" label="Delete it from this phone" onPress={() => { forgetFilm(f); setKept((now) => now.filter((k) => k.id !== f.id)); }} />
+                  <Clip uri={f.uri} muted={false} style={{ alignSelf: 'center', aspectRatio: f.format === 'REEL' ? 9 / 16 : 16 / 9, ...(f.format === 'REEL' ? { height: 420 } : { width: '100%' }) }} />
+                  <Pill kind="solid" label="Share it" onPress={() => void shareClip(f.uri)} />
+                  <Pill kind="outline" label="Delete it from this phone" onPress={() => { forgetFilm(f); setKept((now) => now.filter((k) => k.uri !== f.uri)); }} />
                 </View>
               )}
             </View>
