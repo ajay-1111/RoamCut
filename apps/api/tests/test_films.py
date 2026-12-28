@@ -11,10 +11,19 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from roamcut_api.core.films import Design, caption_times, estimate, join_lines, scene_length
+from roamcut_api.core.films import (
+    LEAD,
+    Design,
+    caption_times,
+    estimate,
+    join_lines,
+    scene_length,
+    trim_quiet,
+)
 from roamcut_api.main import create_app
 from roamcut_api.providers.ports import FilmPlan, Shot, Words
 from roamcut_api.providers.registry import Registry
@@ -60,15 +69,37 @@ def design(**more: Any) -> dict[str, Any]:
 def test_scene_timing() -> None:
     speech = join_lines([recording(1), recording(2)])
     assert speech is not None
-    assert speech.times == ((0.15, 1.15), (1.45, 3.45))
-    assert speech.seconds == pytest.approx(3.45)
-    assert scene_length(10, speech.seconds) == 10
-    assert scene_length(2, speech.seconds) == pytest.approx(3.8), "words are never cut off"
+    assert speech.times == ((0.08, 1.08), (1.28, 3.28))
+    assert speech.seconds == pytest.approx(3.28)
+    assert scene_length(10, speech.seconds) == pytest.approx(3.38), "nobody waits after the words"
+    assert scene_length(2, speech.seconds) == pytest.approx(3.38), "words are never cut off"
+    assert scene_length(2, 0) == 2
     assert join_lines([]) is None
-    assert estimate(Design.model_validate(design())) == 4
+    assert estimate(Design.model_validate(design())) == pytest.approx(3.08)
     long = design()
     long["scenes"][0]["lines"][0]["text"] = "x" * 290
-    assert estimate(Design.model_validate(long)) == pytest.approx(20.5)
+    assert estimate(Design.model_validate(long)) == pytest.approx(20.18)
+
+
+def test_silence_around_and_inside_a_recording_is_cut() -> None:
+    rate = 24000
+
+    def tone(seconds: float) -> np.ndarray:
+        return (np.sin(np.arange(int(rate * seconds)) * 0.06) * 9000).astype("<i2")
+
+    quiet = np.zeros(rate, "<i2")
+    sound = np.concatenate([quiet, tone(0.5), quiet, tone(0.5), quiet])
+    file = io.BytesIO()
+    with wave.open(file, "wb") as made:
+        made.setparams((1, 2, rate, 0, "NONE", ""))
+        made.writeframes(sound.tobytes())
+    with wave.open(io.BytesIO(trim_quiet(file.getvalue()))) as kept:
+        seconds = kept.getnframes() / rate
+    assert seconds == pytest.approx(1.46, abs=0.05), "two sounds, one short pause, no silence"
+    speech = join_lines([trim_quiet(file.getvalue())])
+    assert speech is not None
+    waiting = LEAD + scene_length(9, speech.seconds) - speech.times[-1][1]
+    assert waiting < 0.25, "the next scene speaks within a quarter of a second"
 
 
 def test_captions_cover_the_whole_line_in_order() -> None:
@@ -184,10 +215,10 @@ def film(**more: Any) -> dict[str, Any]:
 
 def test_a_film_is_measured_here_then_queued(api: TestClient, world: World) -> None:
     answer = api.post("/v1/films", json=film())
-    assert (answer.status_code, answer.json()) == (202, {"id": "film-1", "seconds": 4})
+    assert (answer.status_code, answer.json()) == (202, {"id": "film-1", "seconds": 3.08})
     [(name, sent)] = world.calls
     assert name == "rpc/queue_film"
-    assert (sent["owner"], sent["film_seconds"], sent["only_preview"]) == ("user", 4, False)
+    assert (sent["owner"], sent["film_seconds"], sent["only_preview"]) == ("user", 3.08, False)
     world.refusal = {"code": "P0001", "message": "You have made all the reels in your plan"}
     refused = api.post("/v1/films", json=film())
     assert (refused.status_code, refused.json()["detail"]) == (409, world.refusal["message"])

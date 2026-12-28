@@ -34,6 +34,8 @@ For travellers, and for small, medium and big content creators: find the spot, f
 | **Photos from where you are** | With your permission, finds the places around you and free photos taken within a kilometre. Your position is only ever kept to the nearest street |
 | **Change it in words** | Say what you want, such as “start with the sunset”, and the AI editor changes only that, under the same fact checks. Every version is kept, so you can go back |
 | **Your phone keeps your films** | Films and pictures live in a RoamCut folder on the phone. The server borrows them while it works and deletes its copies once the phone has them, or after 7 days |
+| **A voice that never stops** | Scenes last exactly as long as their words, with a quarter of a second to breathe. Silence is trimmed from every recording, and the music stays steady underneath |
+| **Real photos first** | Sharp, real photographs fill the screen. Paintings and paper cut-outs are rare, and computer-made pictures are left out |
 | **Reels and vlogs** | Join clips and photos into a 1-minute reel or a 7-minute vlog. Google voices read your script, one narrator or a whole cast, in 10 languages |
 | **Live map** | See clips that vanish after 12 hours and passes from places nearby. Posts start anonymous and 30 minutes late |
 | **Creators** | Keep scripts and clips in a studio, share a media kit with checked YouTube and Instagram numbers, apply for paid deals, and check a contract for costly clauses |

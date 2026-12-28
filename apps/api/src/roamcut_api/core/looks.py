@@ -28,56 +28,54 @@ class Look:
     move: Literal["pan", "whip", "fade", "zoom"]
     # How often paper moves in a second. 12 looks like stop motion, 30 is smooth.
     steps: int
-    # Saturation, contrast, warmth.
+    # Saturation, contrast, warmth. Close to 1, so that photos stay true to life.
     grade: tuple[float, float, float]
     music: Literal["calm", "bright", "punchy", "pulse"]
     upper: bool = True
-    # Scenes that fill the screen, one in every so many. 1 is all of them, 0 is none.
-    full_every: int = 3
 
 
 LOOKS: dict[str, Look] = {
     "documentary": Look(
-        "Documentary", "Paper cut-outs joined by red thread",
+        "Documentary", "Real photos, paper cuttings and red thread",
         "history, facts, crime, politics, legends, how things came to be",
         "Anton-Regular", "SpecialElite-Regular", "kraft", "torn", "strip",
-        (30, 24, 20), (196, 32, 36), (246, 240, 228), "thread", "pan", 12, (0.86, 1.10, 1.03),
-        "pulse", full_every=4,
+        (30, 24, 20), (196, 32, 36), (246, 240, 228), "thread", "pan", 12, (1.0, 1.05, 1.01),
+        "pulse",
     ),
     "romance": Look(
         "Romance", "Soft photos, handwriting and slow light",
         "love, weddings, couples, memories, family, thank-you films",
         "GreatVibes-Regular", "DMSerifDisplay-Regular", "ivory", "polaroid", "none",
-        (74, 40, 44), (190, 58, 74), (255, 250, 246), "none", "fade", 30, (0.95, 0.96, 1.07),
-        "calm", upper=False, full_every=2,
+        (74, 40, 44), (190, 58, 74), (255, 250, 246), "none", "fade", 30, (1.0, 1.0, 1.03),
+        "calm", upper=False,
     ),
     "funny": Look(
-        "Funny", "Comic stickers, big pops and quick jumps",
+        "Funny", "Real photos, comic lettering and quick jumps",
         "jokes, fails, pets, pranks, memes, silly facts",
         "Bangers-Regular", "Bangers-Regular", "dots", "sticker", "burst",
-        (22, 22, 30), (228, 40, 52), (255, 255, 255), "none", "whip", 12, (1.32, 1.10, 1.0),
-        "punchy", full_every=5,
+        (22, 22, 30), (228, 40, 52), (255, 255, 255), "none", "whip", 12, (1.1, 1.05, 1.0),
+        "punchy",
     ),
     "travel": Look(
         "Travel", "A map, a route line and postcards",
         "tourism, guides, days out, hotels, food trips, road trips",
         "BebasNeue-Regular", "CaveatBrush-Regular", "map", "print", "tag",
-        (20, 38, 66), (218, 52, 46), (255, 255, 255), "route", "pan", 30, (1.14, 1.05, 1.01),
-        "bright", full_every=2,
+        (20, 38, 66), (218, 52, 46), (255, 255, 255), "route", "pan", 30, (1.06, 1.04, 1.0),
+        "bright",
     ),
     "science": Look(
         "Science", "Blueprint lines, labels and measurements",
         "science, space, nature, engineering, technology, health, numbers",
         "BebasNeue-Regular", "SpaceMono-Regular", "grid", "ticks", "none",
-        (226, 238, 252), (84, 170, 255), (255, 255, 255), "wire", "zoom", 30, (0.95, 1.10, 0.97),
-        "pulse", full_every=3,
+        (226, 238, 252), (84, 170, 255), (255, 255, 255), "wire", "zoom", 30, (1.0, 1.06, 0.99),
+        "pulse",
     ),
     "cinema": Look(
         "Cinema", "Full-screen pictures with quiet, elegant titles",
         "promotions, luxury, property, sport, events, reviews, anything else",
         "DMSerifDisplay-Regular", "DMSerifDisplay-Regular", "black", "clean", "none",
-        (255, 255, 255), (214, 58, 50), (255, 255, 255), "none", "fade", 30, (1.04, 1.12, 1.0),
-        "bright", upper=False, full_every=1,
+        (255, 255, 255), (214, 58, 50), (255, 255, 255), "none", "fade", 30, (1.02, 1.07, 1.0),
+        "bright", upper=False,
     ),
 }  # fmt: skip
 type LookName = Literal["documentary", "romance", "funny", "travel", "science", "cinema"]

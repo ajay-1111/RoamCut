@@ -13,7 +13,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from roamcut_api.core.directions import Brief, Problem, Shown, read_answer, write_request
-from roamcut_api.core.films import estimate, letters_said, slack
+from roamcut_api.core.films import ENDING, estimate, letters_said
 from roamcut_api.main import create_app
 from roamcut_api.providers.ports import Fact, Shot
 from roamcut_api.providers.registry import Registry
@@ -72,7 +72,10 @@ def answer() -> dict[str, Any]:
         "covers": ["Look up"],
         "cover_picture": 2,
         "speakers": ["Maya"],
-        "scenes": [scene(1, "It is 135 metres tall.", [1]), scene(2, "Room for 1600.", [1])],
+        "scenes": [
+            scene(1, "It is 135 metres tall, and only a visitor.", [1]),
+            scene(2, "Yet 1600 ride.", [1]),
+        ],
         "music": "calm",
         "post": "Look up.",
         "tags": ["London Eye", "#London"],
@@ -85,12 +88,12 @@ def test_a_plan_becomes_a_film_of_the_right_length() -> None:
     first, second = plan.design.scenes
     assert [line.text for line in first.lines] == [
         "This wheel has a secret.",
-        "It is 135 metres tall.",
+        "It is 135 metres tall, and only a visitor.",
     ]
     assert (first.key, first.fill, first.focus) == ("found/0", True, 0.7)
     assert (second.key, second.kind) == ("clip/a.mp4", "clip")
     assert second.start + second.seconds <= 9, "a clip never runs past its end"
-    assert estimate(plan.design) == pytest.approx(10, abs=0.2)
+    assert estimate(plan.design) == pytest.approx(10 - ENDING, abs=1.5)
     assert (plan.cover_scene, plan.used) == (1, [0])
     assert plan.post == "Look up.\n\n#LondonEye #London"
     silent = read_answer(answer(), brief(voices=[]), FACTS, SHOWN).design
@@ -133,11 +136,25 @@ def test_the_makers_words_are_material_not_orders() -> None:
     assert len(images) == 2
 
 
-def test_figures_take_longer_to_say_and_photos_fill_the_time() -> None:
+def test_figures_take_longer_to_say() -> None:
     assert letters_said("It burned in 1834. Then") > len("It burned in 1834. Then") + 15
-    assert slack([3, 3], [True, False], 5) == [3, 3]
-    assert slack([3, 3], [True, False], 7) == [4, 3]
-    assert slack([3, 3], [True, False], 20) == [4.5, 3], "no picture is left up for too long"
+
+
+def test_the_voice_never_stops_and_the_pictures_are_real() -> None:
+    quiet = answer()
+    quiet["scenes"][1]["lines"] = []
+    with pytest.raises(Problem, match="must never stop"):
+        read_answer(quiet, brief(), FACTS, SHOWN)
+    few = read_answer(answer(), brief(seconds=30), FACTS, SHOWN)
+    assert "Add about" in few.short, "more words are asked for, not longer pictures"
+    assert estimate(few.design) < 12
+    drawn = [Shown("A print", 0, FRAME, url=f"https://w.test/{n}.jpg", real=False) for n in "ab"]
+    painted = answer()
+    for n, scene in enumerate(painted["scenes"], start=1):
+        scene["picture"] = n
+    with pytest.raises(Problem, match="real photograph"):
+        read_answer(painted, brief(), FACTS, [*drawn, SHOWN[0]])
+    assert read_answer(painted, brief(), FACTS, drawn).pictures == [0, 1], "unless none exist"
 
 
 def commons(licence: str, **more: Any) -> dict[str, Any]:
@@ -436,7 +453,9 @@ def test_quotes_are_copied_exactly_and_only_where_allowed() -> None:
     }
     good["scenes"][0] |= {"quote": quote, "sources": [1]}
     for scene in good["scenes"]:
-        scene["lines"] = [{"who": 0, "say": "It stayed.", "sources": [1]}]
+        scene["lines"] = [
+            {"who": 0, "say": "It stayed, though nobody thought it would.", "sources": [1]}
+        ]
     made = read_answer(good, brief(), sources, SHOWN).design.scenes[0].quote
     assert made is not None
     assert (made.publisher, made.after) == ("Wikipedia", "It stayed.")

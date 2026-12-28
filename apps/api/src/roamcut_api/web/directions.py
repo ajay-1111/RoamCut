@@ -47,7 +47,7 @@ from roamcut_api.web.services import Services, log
 
 TRIES = 3
 SEARCHES_AT_ONCE = 3
-SMALLEST_SIDE = 1000
+SMALLEST_SIDE = 1200
 STUDIES_EACH = 3
 # How many pictures are looked at, how many go to the editor at once, and how many are kept.
 MOST_LOOKED_AT, TRAY, MOST_KEPT = 80, 20, 18
@@ -408,8 +408,10 @@ async def _edit(services: Services, owner: str, brief: Brief, pictures: list[Sho
                 focus = min(max(float(row["focus"]), 0), 1)
             except (KeyError, IndexError, TypeError, ValueError):
                 continue
-            better = replace(shown, about=about, focus=focus, cut=bool(row.get("cut")))
-            judged.append((score, better))
+            real = bool(row.get("real", True))
+            better = replace(shown, about=about, focus=focus, cut=bool(row.get("cut")), real=real)
+            # Photographs come first. Paintings stay on offer for the time before cameras.
+            judged.append((score if real else score - 2, better))
         return judged
 
     trays = [pictures[n : n + TRAY] for n in range(0, len(pictures), TRAY)]
@@ -449,11 +451,13 @@ async def _write(
         try:
             plan = read_answer(written.data, brief, facts, shown)
             doubts = await _check(services, owner, plan, facts, brief)
-            if not doubts:
+            # Somebody who asks for a shorter film may have one.
+            wrong = doubts + ([plan.short] if plan.short and not script else [])
+            if not wrong:
                 return plan, [], written.data
-            if good is None or len(doubts) < len(good[1]):
+            if good is None or len(doubts) <= len(good[1]):
                 good = (plan, doubts, written.data)
-            raise Problem(" ".join(doubts))
+            raise Problem(" ".join(wrong))
         except Problem as problem:
             log.info("The director was asked to try again: %s", problem)
             last = json.dumps(written.data, ensure_ascii=False)[:20_000]

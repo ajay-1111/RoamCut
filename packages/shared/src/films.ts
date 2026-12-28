@@ -4,9 +4,9 @@
 export type FilmFormat = 'REEL' | 'VLOG';
 /** The styles a film can be made in. A test compares them with core/looks.py. */
 export const looks = {
-  documentary: { name: 'Documentary', about: 'Paper cut-outs joined by red thread' },
+  documentary: { name: 'Documentary', about: 'Real photos, paper cuttings and red thread' },
   romance: { name: 'Romance', about: 'Soft photos, handwriting and slow light' },
-  funny: { name: 'Funny', about: 'Comic stickers, big pops and quick jumps' },
+  funny: { name: 'Funny', about: 'Real photos, comic lettering and quick jumps' },
   travel: { name: 'Travel', about: 'A map, a route line and postcards' },
   science: { name: 'Science', about: 'Blueprint lines, labels and measurements' },
   cinema: { name: 'Cinema', about: 'Full-screen pictures with quiet, elegant titles' },
@@ -48,7 +48,7 @@ export type PlanMatrix = {
 export const planNames: Record<Tier, string> = { FREE: 'Free', TRIP_PASS: 'Trip Pass', STARTER: 'Starter', CREATOR: 'Creator', STUDIO: 'Studio' };
 
 // The same numbers as apps/api/src/roamcut_api/core/films.py. A test compares them.
-export const pace = { lettersASecond: 14.5, slow: 4, lead: 0.15, gap: 0.3, tail: 0.35 };
+export const pace = { lettersASecond: 14.5, slow: 4, lead: 0.08, gap: 0.2, tail: 0.1 };
 
 /** Counts how long some words take to say, in letters. "1834" takes far longer than "four". */
 export function lettersSaid(text: string): number {
@@ -56,12 +56,12 @@ export function lettersSaid(text: string): number {
   return words.length + pace.slow * (words.match(/[0-9]|[.,?!:;](?=\s)/g)?.length ?? 0);
 }
 
-/** How long a scene lasts: its picture or its words, whichever is longer. */
+/** How long a scene lasts: as long as its words, or as long as its maker chose where there are none. */
 export function sceneLength(seconds: number, lines: { text: string }[]): number {
   const said = lines.filter((l) => l.text.trim());
   if (!said.length) return seconds;
   const spoken = said.reduce((sum, l) => sum + lettersSaid(l.text) / pace.lettersASecond, 0) + pace.lead + pace.gap * (said.length - 1);
-  return Math.max(seconds, spoken + pace.tail);
+  return spoken + pace.tail;
 }
 
 /** Writes seconds as "45 seconds" or "4 minutes". */
