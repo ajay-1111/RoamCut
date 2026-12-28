@@ -1,18 +1,26 @@
 # RoamCut. Author: Ajay Reddy Gopu
 """Plans queued films in the background: looks, looks things up, writes, then checks."""
 
+import asyncio
 import json
+from dataclasses import dataclass, replace
+from itertools import zip_longest
 from typing import Any
 
 from roamcut_api.core.directions import (
+    CHECKER,
+    CHECKER_SCHEMA,
+    EDITOR,
+    EDITOR_SCHEMA,
     SCHEMA,
-    SPOTTER,
-    SPOTTER_SCHEMA,
+    SCOUT,
+    SCOUT_SCHEMA,
     Brief,
     Direction,
     Problem,
     Shown,
     read_answer,
+    spoken_claims,
     write_request,
 )
 from roamcut_api.core.films import SHAPES, ExtraDesign, Format, SceneDesign
@@ -24,19 +32,24 @@ from roamcut_api.providers.ports import (
     FactsPort,
     FilmPort,
     Look,
-    Picture,
     PicturesPort,
     Shot,
+    StudiesPort,
     VideoPort,
     Written,
 )
 from roamcut_api.shared.errors import ProviderError, ProviderRejected
+from roamcut_api.shared.tools import SharedTools
 from roamcut_api.web.films import OUR_FAULT, can_caption, find_subject
 from roamcut_api.web.services import Services, log
 
 TRIES = 3
-MOST_FOUND = 30
-LEAST_EACH, MOST_EACH = 5, 10
+SEARCHES_AT_ONCE = 3
+SMALLEST_SIDE = 1000
+STUDIES_EACH = 3
+# How many pictures are looked at, how many go to the editor at once, and how many are kept.
+MOST_LOOKED_AT, TRAY, MOST_KEPT = 80, 20, 18
+GOOD_ENOUGH = 6
 
 
 async def direct_next(services: Services) -> bool:
@@ -61,16 +74,17 @@ async def direct_next(services: Services) -> bool:
 async def _direct(services: Services, owner: str, brief: Brief) -> dict[str, Any]:
     """Go from a brief to a film that is ready to make."""
     shown = [await _look(services, upload.key, upload.kind == "photo") for upload in brief.uploads]
-    if not brief.places and shown:
-        brief = brief.model_copy(update={"places": await _spot(services, owner, shown)})
-    facts = [fact for place in brief.places if (fact := await _read_up(services, place))]
-    if brief.find_pictures:
-        shown += await _find_pictures(services, brief.places)
+    search = await _scout(services, owner, brief, shown)
+    facts, found = await asyncio.gather(
+        _read_up(services, brief, search),
+        _find_pictures(services, owner, brief, search) if brief.find_pictures else _nothing(),
+    )
+    shown += found
     if not shown:
         raise ProviderRejected(
             "We found no free pictures of that. Add your own, or try the name of a landmark"
         )
-    plan = await _write(services, owner, brief, facts, shown)
+    plan, doubts = await _write(services, owner, brief, facts, shown)
     credits = await _keep_pictures(services, owner, plan, shown)
     opening = plan.design.scenes[plan.cover_scene]
     thumbnail = await make_cover(
@@ -107,6 +121,8 @@ async def _direct(services: Services, owner: str, brief: Brief) -> dict[str, Any
         "tip": plan.tip,
         "sources": [{"title": facts[i].title, "url": facts[i].url} for i in plan.used],
         "credits": credits,
+        # Lines that the fact checker was still unsure about, for the maker to look at.
+        "doubts": doubts,
     }
 
 
@@ -125,71 +141,188 @@ async def _frames(services: Services, file: bytes, photo: bool) -> Look:
     return await services.registry.run("video", work)
 
 
-async def _spot(services: Services, owner: str, shown: list[Shown]) -> list[str]:
-    """Work out which landmark some pictures show, so that facts can be looked up."""
+async def _nothing() -> list[Shown]:
+    """Stand in for a search that nobody wanted."""
+    return []
+
+
+@dataclass(frozen=True)
+class Search:
+    """What to look for."""
+
+    articles: list[str]
+    pictures: list[str]
+    studies: list[str]
+
+
+async def _scout(services: Services, owner: str, brief: Brief, shown: list[Shown]) -> Search:
+    """Turn a brief into searches. Without the scout, search for exactly what was asked."""
+    plain = Search(list(brief.places), list(brief.places), [])
+    if not services.registry.is_ready("scout"):
+        return plain
     frames = [picture.frames[len(picture.frames) // 2][1] for picture in shown[:6]]
+    request = {"type": brief.kind, "places": brief.places, "notes": brief.notes}
 
     async def ask(writer: AiPort) -> Written:
-        return await writer.write(SPOTTER, "The pictures are attached.", SPOTTER_SCHEMA, frames)
-
-    written = await services.registry.run("director", ask)
-    await services.record_cost(owner, "direction", written)
-    names = written.data.get("places")
-    if not isinstance(names, list):
-        return []
-    return [name.strip()[:80] for name in names[:3] if isinstance(name, str) and name.strip()]
-
-
-async def _read_up(services: Services, place: str) -> Fact | None:
-    """Read about a place. A film can still be made without facts, so trouble is not fatal."""
-
-    async def read(source: FactsPort) -> Fact | None:
-        return await source.article(place)
+        text = json.dumps(request, ensure_ascii=False)
+        return await writer.write(SCOUT, text, SCOUT_SCHEMA, frames)
 
     try:
-        return await services.registry.run("facts", read)
+        written = await services.registry.run("scout", ask)
     except ProviderError as error:
-        log.warning("Planning without facts: %s", error)
-        return None
+        log.warning("Searching without a scout: %s", error)
+        return plain
+    await services.record_cost(owner, "direction", written)
+
+    def names(key: str, most: int) -> list[str]:
+        """Read a list of searches, however it arrived."""
+        found = written.data.get(key)
+        if not isinstance(found, list):
+            return []
+        return [name.strip()[:80] for name in found if isinstance(name, str) and name.strip()][
+            :most
+        ]
+
+    articles = list(dict.fromkeys([*brief.places, *names("articles", 5)]))[:6]
+    pictures = list(dict.fromkeys([*(brief.places or articles[:3]), *names("pictures", 8)]))[:11]
+    return Search(articles, pictures, names("studies", 2) if brief.find_studies else [])
 
 
-async def _find_pictures(services: Services, places: list[str]) -> list[Shown]:
-    """Find free photos of each place, with small copies for the AI to look at."""
-    if not places:
-        return []
-    each = min(max(MOST_FOUND // len(places), LEAST_EACH), MOST_EACH)
-    found: list[Shown] = []
-    for place in places:
+async def _read_up(services: Services, brief: Brief, search: Search) -> list[Fact]:
+    """Read articles and studies. A film can be made without facts, so trouble is not fatal."""
 
-        async def search(library: PicturesPort, place: str = place) -> list[tuple[Picture, bytes]]:
-            kept = []
-            for picture in await library.find(place, each):
-                try:
-                    kept.append((picture, await library.fetch(picture.small_url)))
-                except ProviderRejected:
-                    continue
-            return kept
+    async def article(topic: str) -> list[Fact]:
+        async def read(source: FactsPort) -> Fact | None:
+            return await source.article(topic)
 
         try:
-            pictures = await services.registry.run("pictures", search)
+            found = await services.registry.run("facts", read)
         except ProviderError as error:
-            log.warning("No free pictures this time: %s", error)
+            log.warning("Planning without some facts: %s", error)
+            return []
+        return [found] if found else []
+
+    async def studies(topic: str) -> list[Fact]:
+        async def find(source: StudiesPort) -> list[Fact]:
+            return await source.find(topic, STUDIES_EACH)
+
+        try:
+            return [
+                fact for part in await services.registry.gather("studies", find) for fact in part
+            ]
+        except ProviderError as error:
+            log.warning("Planning without research: %s", error)
+            return []
+
+    groups = [await article(topic) for topic in search.articles]
+    groups += [await studies(topic) for topic in search.studies]
+    return list({fact.url: fact for group in groups for fact in group}.values())
+
+
+async def _find_pictures(
+    services: Services, owner: str, brief: Brief, search: Search
+) -> list[Shown]:
+    """Search every library for every idea, look at what comes back and keep the best."""
+    slots = asyncio.Semaphore(SEARCHES_AT_ONCE)
+
+    async def look_for(words: str, count: int) -> list[Shown]:
+        async def one_library(library: PicturesPort) -> list[Shown]:
+            kept = []
+            for picture in await library.find(words, count):
+                # Small photos look soft on a phone, let alone a television.
+                if picture.width and min(picture.width, picture.height) < SMALLEST_SIDE:
+                    continue
+                try:
+                    small = await library.fetch(picture.small_url)
+                except ProviderError:
+                    continue
+                about = f"{words}. {picture.title}. {picture.about}"[:400]
+                kept.append(
+                    Shown(
+                        about, 0, ((0.0, small),), url=picture.url, credit=picture.credit,
+                        page=picture.page, focus=None,
+                    )
+                )  # fmt: skip
+            return kept
+
+        async with slots:
+            try:
+                parts = await services.registry.gather("pictures", one_library)
+            except ProviderError as error:
+                log.warning("No free pictures of %s this time: %s", words, error)
+                return []
+        # One from each library in turn, so that no single one fills the film.
+        return [shown for row in zip_longest(*parts) for shown in row if shown]
+
+    main = set(brief.places or search.articles)
+    lists = await asyncio.gather(
+        *(look_for(words, 12 if words in main else 5) for words in search.pictures)
+    )
+    mixed = [shown for row in zip_longest(*lists) for shown in row if shown]
+    different = await asyncio.to_thread(_without_twins, mixed)
+    return await _edit(services, owner, brief, different[:MOST_LOOKED_AT])
+
+
+def _without_twins(pictures: list[Shown]) -> list[Shown]:
+    """Drop pictures that look the same as an earlier one, and any that cannot be opened."""
+    kept: list[Shown] = []
+    marks: list[int] = []
+    for shown in pictures:
+        mark = SharedTools.picture_mark(shown.frames[0][1])
+        if mark is None or any((mark ^ other).bit_count() <= 6 for other in marks):
             continue
-        for picture, small in pictures:
-            about = f"{place}. {picture.title}. {picture.about}"[:400]
-            frames = ((0.0, small),)
-            found.append(
-                Shown(about, 0, frames, url=picture.url, credit=picture.credit, page=picture.page)
-            )
-    return found
+        marks.append(mark)
+        kept.append(shown)
+    return kept
+
+
+async def _edit(services: Services, owner: str, brief: Brief, pictures: list[Shown]) -> list[Shown]:
+    """Let the picture editor judge every picture, a tray at a time, and keep the best."""
+    if not pictures or not services.registry.is_ready("picture_editor"):
+        return pictures[:MOST_KEPT]
+    film = {"type": brief.kind, "places": brief.places, "notes": brief.notes}
+
+    async def judge(tray: list[Shown]) -> list[tuple[float, Shown]]:
+        listed = [{"number": n, "found_as": shown.about} for n, shown in enumerate(tray, start=1)]
+        text = json.dumps({"film": film, "pictures": listed}, ensure_ascii=False)
+        frames = [shown.frames[0][1] for shown in tray]
+
+        async def ask(editor: AiPort) -> Written:
+            return await editor.write(EDITOR, text, EDITOR_SCHEMA, frames)
+
+        try:
+            written = await services.registry.run("picture_editor", ask)
+        except ProviderError as error:
+            log.warning("Some pictures were not judged: %s", error)
+            return [(5, shown) for shown in tray]
+        await services.record_cost(owner, "direction", written)
+        judged = []
+        for row in written.data.get("pictures") or []:
+            try:
+                shown, score = tray[int(row["number"]) - 1], float(row["score"])
+                about = f"{str(row['shows'])[:160]} (Found as: {shown.about[:200]})"
+                focus = min(max(float(row["focus"]), 0), 1)
+            except (KeyError, IndexError, TypeError, ValueError):
+                continue
+            better = replace(shown, about=about, focus=focus, cut=bool(row.get("cut")))
+            judged.append((score, better))
+        return judged
+
+    trays = [pictures[n : n + TRAY] for n in range(0, len(pictures), TRAY)]
+    judged = [pair for tray in await asyncio.gather(*map(judge, trays)) for pair in tray]
+    judged.sort(key=lambda pair: -pair[0])
+    good = [shown for score, shown in judged if score >= GOOD_ENOUGH]
+    # With nothing good, a few middling ones are better than no film at all.
+    return (good or [shown for score, shown in judged if score > 3])[:MOST_KEPT]
 
 
 async def _write(
     services: Services, owner: str, brief: Brief, facts: list[Fact], shown: list[Shown]
-) -> Direction:
-    """Ask for a film, sending back anything that does not hold up."""
+) -> tuple[Direction, list[str]]:
+    """Ask for a film, sending back anything that does not hold up. Returns any last doubts."""
     instructions, material, images = write_request(brief, facts, shown)
     asked = material
+    good: tuple[Direction, list[str]] | None = None
     for _ in range(TRIES):
 
         async def ask(writer: AiPort, asked: str = asked) -> Written:
@@ -198,7 +331,13 @@ async def _write(
         written = await services.registry.run("director", ask)
         await services.record_cost(owner, "direction", written)
         try:
-            return read_answer(written.data, brief, facts, shown)
+            plan = read_answer(written.data, brief, facts, shown)
+            doubts = await _check(services, owner, plan, facts, brief)
+            if not doubts:
+                return plan, []
+            if good is None or len(doubts) < len(good[1]):
+                good = (plan, doubts)
+            raise Problem(" ".join(doubts))
         except Problem as problem:
             log.info("The director was asked to try again: %s", problem)
             last = json.dumps(written.data, ensure_ascii=False)[:20_000]
@@ -206,7 +345,30 @@ async def _write(
                 f"{material}\n\nYour last answer was refused. {problem}\n"
                 f"Put that right and answer in full again.\n{last}"
             )
+    if good:
+        return good
     raise ProviderRejected("We could not write a film that we could stand behind. Add more notes")
+
+
+async def _check(
+    services: Services, owner: str, plan: Direction, facts: list[Fact], brief: Brief
+) -> list[str]:
+    """Have a different model read the script against its sources."""
+    if not services.registry.is_ready("fact_checker"):
+        return []
+
+    async def ask(checker: AiPort) -> Written:
+        return await checker.write(CHECKER, spoken_claims(plan, facts, brief), CHECKER_SCHEMA)
+
+    try:
+        written = await services.registry.run("fact_checker", ask)
+    except ProviderError as error:
+        log.warning("The script was not checked a second time: %s", error)
+        return []
+    await services.record_cost(owner, "direction", written)
+    found = written.data.get("problems")
+    rows = [row for row in found if isinstance(row, dict)] if isinstance(found, list) else []
+    return [f"“{str(row.get('line'))[:200]}”: {str(row.get('why'))[:300]}" for row in rows[:6]]
 
 
 async def _keep_pictures(
@@ -223,15 +385,23 @@ async def _keep_pictures(
         if picture.key:
             continue
         if at not in keys:
-
-            async def fetch(library: PicturesPort, url: str = picture.url) -> bytes:
-                return await library.fetch(url)
-
-            photo = await services.registry.run("pictures", fetch)
+            photo = await _fetch(services, picture.url)
             keys[at] = await services.add_file(owner, "photo", picture.credit)
             await services.save_file(keys[at], photo, "image/jpeg")
         part.key = keys[at]
     return list(dict.fromkeys(shown[at].credit for at in keys if shown[at].credit))
+
+
+async def _fetch(services: Services, url: str) -> bytes:
+    """Download a chosen picture at full size from the library it came from."""
+
+    async def fetch(library: PicturesPort) -> list[bytes]:
+        return [await library.fetch(url)] if library.owns(url) else []
+
+    found = [photo for part in await services.registry.gather("pictures", fetch) for photo in part]
+    if not found:
+        raise ProviderRejected("One of the pictures has gone. Try again")
+    return found[0]
 
 
 async def make_cover(

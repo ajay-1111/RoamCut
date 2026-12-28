@@ -29,6 +29,8 @@ class Fact:
     url: str
     latitude: float | None = None
     longitude: float | None = None
+    # Who published it, for the top of a paper cutting. Without one, it is never shown as a quote.
+    publisher: str = ""
 
 
 @dataclass(frozen=True)
@@ -42,6 +44,9 @@ class Picture:
     url: str
     small_url: str
     credit: str = ""
+    # In pixels, so that the sharpest can be chosen.
+    width: int = 0
+    height: int = 0
 
 
 @dataclass(frozen=True)
@@ -187,6 +192,18 @@ class Words:
 
 
 @dataclass(frozen=True)
+class Quote:
+    """Words copied exactly from a source, with what comes before and after them there."""
+
+    text: str
+    highlight: str
+    publisher: str
+    title: str
+    before: str = ""
+    after: str = ""
+
+
+@dataclass(frozen=True)
 class Extra:
     """Another photo in the same scene. `cut` cuts its subject out of the paper."""
 
@@ -220,6 +237,8 @@ class Shot:
     stamp: str = ""
     # One more detail, typed on a scrap of paper.
     note: str = ""
+    # A paragraph on paper, with the part to run a highlighter over.
+    quote: Quote | None = None
     circle: tuple[float, float] | None = None
 
 
@@ -314,11 +333,21 @@ class FactsPort(Provider, Protocol):
         """Read much more about the one thing that best matches a topic."""
 
 
+class StudiesPort(Provider, Protocol):
+    """Finds published research."""
+
+    async def find(self, topic: str, count: int) -> list[Fact]:
+        """List studies about a topic, most relevant first."""
+
+
 class PicturesPort(Provider, Protocol):
     """Finds photos that may be used for free, even to earn money."""
 
     async def find(self, words: str, count: int) -> list[Picture]:
         """List photos, best match first."""
+
+    def owns(self, url: str) -> bool:
+        """Say whether a picture came from here."""
 
     async def fetch(self, url: str) -> bytes:
         """Download one of them as a JPEG."""

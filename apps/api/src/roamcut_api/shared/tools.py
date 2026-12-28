@@ -2,6 +2,7 @@
 """Reusable helpers with no knowledge of providers, routes or the database."""
 
 import asyncio
+import io
 from calendar import monthrange
 from collections.abc import Callable
 from datetime import UTC, date, datetime
@@ -9,6 +10,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
 import httpx
+from PIL import Image
 
 from roamcut_api.shared.errors import ProviderRejected, ProviderUnavailable
 
@@ -51,6 +53,17 @@ class SharedTools:
         symbol = {"GBP": "£", "EUR": "€", "USD": "$"}.get(currency, f"{currency} ")
         sign = "-" if amount_minor < 0 else ""
         return f"{sign}{symbol}{abs(amount_minor) // 100:,}.{abs(amount_minor) % 100:02d}"
+
+    @staticmethod
+    def picture_mark(jpeg: bytes) -> int | None:
+        """Sum a picture up in 64 bits, so that near copies have almost the same number."""
+        try:
+            with Image.open(io.BytesIO(jpeg)) as image:
+                tones = list(image.convert("L").resize((9, 8)).tobytes())
+        except (OSError, ValueError):
+            return None
+        pairs = (tones[r * 9 + c] > tones[r * 9 + c + 1] for r in range(8) for c in range(8))
+        return sum(1 << n for n, brighter in enumerate(pairs) if brighter)
 
     @staticmethod
     async def request_json(

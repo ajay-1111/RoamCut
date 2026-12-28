@@ -10,9 +10,9 @@ export type Kind = { id: string; name: string; about: string; ask: string };
 /** A finished plan: everything needed to make the film and post it. */
 export type Answer = {
   title: string; format: FilmFormat; hooks: string[]; covers: string[]; cover_scene: number; thumbnail_key: string;
-  design: SavedDesign; post: string; tip: string; sources: { title: string; url: string }[]; credits: string[];
+  design: SavedDesign; post: string; tip: string; sources: { title: string; url: string }[]; credits: string[]; doubts?: string[];
 };
-export type Brief = { kind: string; format: FilmFormat; seconds: number; places: string[]; notes: string; find_pictures: boolean; voices: string[]; look: LookName | null };
+export type Brief = { kind: string; format: FilmFormat; seconds: number; places: string[]; notes: string; find_pictures: boolean; voices: string[]; look: LookName | null; find_studies: boolean };
 
 export const kindIcons: Record<string, IconName> = {
   history: 'clock', facts: 'star', story: 'people', promotion: 'store', guide: 'map', day: 'camera',

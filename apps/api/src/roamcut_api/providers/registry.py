@@ -1,7 +1,9 @@
 # RoamCut. Author: Ajay Reddy Gopu
 """Turns configuration into working providers. The only place that knows which is active."""
 
+import asyncio
 import importlib
+import logging
 import os
 import tomllib
 from collections.abc import Awaitable, Callable, Mapping
@@ -12,7 +14,9 @@ import httpx
 from pydantic import BaseModel, ConfigDict, Field
 
 from roamcut_api.providers.ports import Settings
-from roamcut_api.shared.errors import ProviderNotReady, ProviderUnavailable
+from roamcut_api.shared.errors import ProviderError, ProviderNotReady, ProviderUnavailable
+
+log = logging.getLogger("roamcut")
 
 CONFIG_FILE = Path(__file__).parent.parent / "config" / "providers.toml"
 
@@ -38,6 +42,8 @@ class Job(BaseModel):
     enabled: bool
     auto_failover: bool
     options: dict[str, Option]
+    # True where every option that has its keys is asked, and the answers are put together.
+    together: bool = False
 
 
 class Choice(BaseModel):
@@ -106,7 +112,39 @@ class Registry:
     def is_ready(self, job: str) -> bool:
         """Say whether a job is switched on and its provider has its keys."""
         found = self.jobs[job]
-        return found.enabled and self.has_keys(job, found.active)
+        if not found.enabled:
+            return False
+        if found.together:
+            return any(self.has_keys(job, option) for option in found.options)
+        return self.has_keys(job, self._chosen(job, found))
+
+    def _chosen(self, job: str, found: Job) -> str:
+        """Use the backup from the start where only that one has its keys."""
+        spare = found.backup if found.auto_failover else None
+        if spare and not self.has_keys(job, found.active) and self.has_keys(job, spare):
+            return spare
+        return found.active
+
+    async def gather[T](self, job: str, work: Callable[[Any], Awaitable[list[T]]]) -> list[list[T]]:
+        """Ask every option at once. One that has trouble is left out, unless they all do."""
+        found = self.jobs[job]
+        if not found.enabled:
+            raise ProviderNotReady(f"{job} is switched off")
+        ready = [option for option in found.options if self.has_keys(job, option)]
+        answers = await asyncio.gather(
+            *(work(self.build(job, option)) for option in ready), return_exceptions=True
+        )
+        good: list[list[T]] = []
+        for option, answer in zip(ready, answers, strict=True):
+            if isinstance(answer, ProviderError):
+                log.warning("%s had trouble: %s", option, answer)
+            elif isinstance(answer, BaseException):
+                raise answer
+            else:
+                good.append(answer)
+        if not good:
+            raise ProviderUnavailable(f"None of the {found.label.lower()} services answered")
+        return good
 
     def build(self, job: str, option: str) -> Any:
         """Create one provider with its own secrets and settings."""
@@ -137,7 +175,7 @@ class Registry:
         if not found.enabled:
             raise ProviderNotReady(f"{job} is switched off")
         try:
-            return await work(self.build(job, found.active))
+            return await work(self.build(job, self._chosen(job, found)))
         except ProviderUnavailable:
             backup = found.backup
             if not (found.auto_failover and backup and self.has_keys(job, backup)):

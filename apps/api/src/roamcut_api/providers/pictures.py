@@ -42,14 +42,14 @@ class _Library:
         self._secrets = settings.secrets
         self._client = client
 
-    def _is_ours(self, url: str) -> bool:
+    def owns(self, url: str) -> bool:
         """Say whether an address is on a host we chose, so a result cannot point elsewhere."""
         address = httpx.URL(url)
         return address.scheme == "https" and address.host in self._hosts
 
     async def fetch(self, url: str) -> bytes:
         """Download a photo, stopping if it is huge or is not a JPEG."""
-        if not self._is_ours(url):
+        if not self.owns(url):
             raise ProviderRejected("That picture is somewhere we do not use")
         data = bytearray()
         try:
@@ -142,13 +142,14 @@ class WikimediaPictures(_Library):
         large_enough = min(info.get("width", 0), info.get("height", 0)) >= SMALLEST_SIDE
         if info.get("mime") != "image/jpeg" or not large_enough or not FREE.match(licence):
             return None
-        if not self._is_ours(small):
+        if not self.owns(small):
             return None
         title = page["title"].split(":", 1)[-1].rsplit(".", 1)[0]
         large = small.replace("/500px-", "/3840px-") if info["width"] > 3840 else info["url"]
         about = more.get("ImageDescription", "")[:300]
         credit = credit_line(more.get("Artist", ""), licence, "Wikimedia Commons")
-        return Picture(title, about, info["descriptionurl"], large, small, credit)
+        shape = (info["width"], info["height"])
+        return Picture(title, about, info["descriptionurl"], large, small, credit, *shape)
 
 
 class OpenversePictures(_Library):
@@ -178,7 +179,7 @@ class OpenversePictures(_Library):
         names = {"cc0": "CC0", "pdm": "Public domain", "by": "CC BY"}
         found = []
         for row in (body or {}).get("results", []):
-            if row.get("license") not in names or not self._is_ours(row.get("url") or ""):
+            if row.get("license") not in names or not self.owns(row.get("url") or ""):
                 continue
             licence = names[row["license"]]
             if row["license"] == "by" and row.get("license_version"):
@@ -192,7 +193,10 @@ class OpenversePictures(_Library):
             )
             about = " ".join(tag["name"] for tag in (row.get("tags") or [])[:12])
             page = row.get("foreign_landing_url") or ""
-            found.append(Picture(row.get("title") or words, about, page, row["url"], small, credit))
+            shape = (row.get("width") or 0, row.get("height") or 0)
+            found.append(
+                Picture(row.get("title") or words, about, page, row["url"], small, credit, *shape)
+            )
         return found[:count]
 
     async def _sign_in(self) -> dict[str, str]:
@@ -211,6 +215,138 @@ class OpenversePictures(_Library):
             token = body["access_token"]
             _passes[key] = (token, time.monotonic() + int(body.get("expires_in", 3600)) - 60)
         return {"Authorization": f"Bearer {token}"}
+
+
+class MetPictures(_Library):
+    """The Metropolitan Museum of Art's public domain collection."""
+
+    async def check(self) -> None:
+        """Look for one well-known thing."""
+        await self.find("London", 1)
+
+    async def find(self, words: str, count: int) -> list[Picture]:
+        """Search the collection, then read each object, a few at a time."""
+        body = await SharedTools.request_json(
+            self._client,
+            "GET",
+            f"{self._url}/public/collection/v1.1/search",
+            params={"hasImages": "true", "isPublicDomain": "true", "q": words},
+        )
+        numbers = ((body or {}).get("objectIDs") or [])[: min(count, 6)]
+        found = []
+        for number in numbers:
+            try:
+                row = await SharedTools.request_json(
+                    self._client, "GET", f"{self._url}/public/collection/v1/objects/{number}"
+                )
+            except ProviderRejected:
+                # The search can list something that has since been taken down.
+                continue
+            large, small = row.get("primaryImage") or "", row.get("primaryImageSmall") or ""
+            if not row.get("isPublicDomain") or not self.owns(large):
+                continue
+            parts = (row.get("artistDisplayName"), row.get("objectDate"), row.get("medium"))
+            about = ", ".join(part for part in parts if part)
+            # The museum does not give sizes, but its large copies are thousands of pixels wide.
+            page = row.get("objectURL", "")
+            found.append(Picture(row.get("title", words), about, page, large, small or large))
+        return found
+
+
+class ClevelandPictures(_Library):
+    """The Cleveland Museum of Art's CC0 collection."""
+
+    async def check(self) -> None:
+        """Look for one well-known thing."""
+        await self.find("London", 1)
+
+    async def find(self, words: str, count: int) -> list[Picture]:
+        """Search the collection for works anyone may use."""
+        body = await SharedTools.request_json(
+            self._client,
+            "GET",
+            f"{self._url}/api/artworks/",
+            params={"q": words, "cc0": "1", "has_image": "1", "limit": str(min(count, 6))},
+        )
+        found = []
+        for row in (body or {}).get("data", []):
+            sizes = row.get("images") or {}
+            large, small = sizes.get("print") or {}, sizes.get("web") or {}
+            if row.get("share_license_status") != "CC0" or not self.owns(large.get("url", "")):
+                continue
+            about = f"{row.get('creation_date', '')} {row.get('technique', '')}".strip()
+            shape = (int(large.get("width") or 0), int(large.get("height") or 0))
+            pair = (large["url"], small.get("url") or large["url"])
+            found.append(Picture(row["title"], about, row.get("url", ""), *pair, "", *shape))
+        return found
+
+
+class NasaPictures(_Library):
+    """NASA's image library, for space, weather and views from above."""
+
+    async def check(self) -> None:
+        """Look for one well-known thing."""
+        await self.find("Earth", 1)
+
+    async def find(self, words: str, count: int) -> list[Picture]:
+        """Search the library. Pictures that credit someone outside NASA are left out."""
+        body = await SharedTools.request_json(
+            self._client,
+            "GET",
+            f"{self._url}/search",
+            params={"q": words, "media_type": "image", "page_size": str(min(count * 2, 20))},
+        )
+        found = []
+        for row in (body or {}).get("collection", {}).get("items", []):
+            [about, *_] = row.get("data") or [{}]
+            words_about = f"{about.get('title', '')} {about.get('description', '')}"
+            links = {
+                link["href"].rsplit("~", 1)[-1]: link
+                for link in row.get("links") or []
+                if self.owns(link.get("href", "").replace("http:", "https:"))
+            }
+            large = links.get("orig.jpg") or links.get("large.jpg")
+            small = links.get("medium.jpg") or links.get("small.jpg")
+            if not large or not small or "copyright" in words_about.lower():
+                continue
+            page = f"https://images.nasa.gov/details/{about.get('nasa_id', '')}"
+            shape = (int(large.get("width") or 0), int(large.get("height") or 0))
+            big, little = (link["href"].replace("http:", "https:") for link in (large, small))
+            title = about.get("title", words)
+            found.append(Picture(title, words_about[:300], page, big, little, "NASA", *shape))
+        return found[:count]
+
+
+class PexelsPictures(_Library):
+    """Pexels: modern, very sharp photos that are free to use. Needs a free key."""
+
+    async def check(self) -> None:
+        """Look for one well-known thing."""
+        await self.find("London", 1)
+
+    async def find(self, words: str, count: int) -> list[Picture]:
+        """Search for large photos."""
+        body = await SharedTools.request_json(
+            self._client,
+            "GET",
+            f"{self._url}/v1/search",
+            headers={"Authorization": self._secrets["api_key"]},
+            params={"query": words, "size": "large", "per_page": str(min(count, 20))},
+        )
+        found = []
+        for row in (body or {}).get("photos", []):
+            sizes = row.get("src") or {}
+            large, small = sizes.get("original", ""), sizes.get("medium", "")
+            if not self.owns(large) or not self.owns(small):
+                continue
+            credit = f"{str(row.get('photographer') or 'Unknown')[:60]}, Pexels"
+            shape = (int(row.get("width") or 0), int(row.get("height") or 0))
+            # Asked for as a JPEG no larger than a film can use.
+            pair = (f"{large}?auto=compress&cs=tinysrgb&fm=jpg&w=3840", small)
+            found.append(
+                Picture(row.get("alt") or words, "", row.get("url", ""), *pair, credit, *shape)
+            )
+        return found
 
 
 # Openverse passes, kept until they run out.

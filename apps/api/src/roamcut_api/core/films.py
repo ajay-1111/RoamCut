@@ -48,6 +48,18 @@ class ExtraDesign(BaseModel):
     focus: float = Field(default=0.5, ge=0, le=1)
 
 
+class QuoteDesign(BaseModel):
+    """A paragraph from a source. The server writes these, and people can only take them out."""
+
+    model_config = ConfigDict(extra="forbid")
+    text: str = Field(max_length=420)
+    highlight: str = Field(max_length=200)
+    publisher: str = Field(max_length=120)
+    title: str = Field(max_length=200)
+    before: str = Field(default="", max_length=200)
+    after: str = Field(default="", max_length=200)
+
+
 class SceneDesign(BaseModel):
     """One clip or photo, with any words spoken over it."""
 
@@ -68,6 +80,7 @@ class SceneDesign(BaseModel):
     stamp: str = Field(default="", max_length=14)
     note: str = Field(default="", max_length=80)
     circle: tuple[Share, Share] | None = None
+    quote: QuoteDesign | None = None
 
 
 class Design(BaseModel):

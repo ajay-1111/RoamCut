@@ -41,6 +41,7 @@ export default function Director() {
   const [own, setOwn] = useState<Scene[]>([]);
   const [find, setFind] = useState(true);
   const [look, setLook] = useState<LookName | null>(null);
+  const [studies, setStudies] = useState(true);
   const [cast, setCast] = useState<string[]>([]);
   const [picking, setPicking] = useState(0);
   const [step, setStep] = useState('');
@@ -99,7 +100,7 @@ export default function Director() {
   /** Sends the brief, then waits for the plan. */
   async function plan() {
     setProblem('');
-    const answer = await askDirector({ kind, format, seconds, places: named, notes: notes.trim(), find_pictures: find, voices: cast, look }, own, setStep);
+    const answer = await askDirector({ kind, format, seconds, places: named, notes: notes.trim(), find_pictures: find, voices: cast, look, find_studies: studies }, own, setStep);
     setStep('');
     if (!answer.ok) return setProblem(answer.message);
     const { data } = await supabase.from('directions').select('*').eq('id', answer.data.id).maybeSingle();
@@ -166,6 +167,7 @@ export default function Director() {
         )}
         {own.length < MOST_FILES && <Pill label={own.length ? 'Add more' : 'Add my photos and clips'} onPress={() => void chooseScenes(MOST_FILES - own.length).then((more) => setOwn((now) => [...now, ...more]))} />}
         <Switch name="Find free pictures for me" about="Only ones you may use, even to earn money" on={find} onChange={setFind} />
+        <Switch name="Use university research" about="Published studies, as well as encyclopedias" on={studies} onChange={setStudies} />
       </Rise>
 
       <Rise order={4} style={{ gap: 12 }}>
@@ -264,6 +266,7 @@ function Plan({ id, answer, onAgain }: { id: string; answer: Answer; onAgain: ()
       </Rise>
 
       <Rise order={3} style={{ gap: 12 }}>
+        {(answer.doubts ?? []).length > 0 && <Panel><Text style={styles.name}>Please check these lines</Text>{answer.doubts!.map((d) => <Body key={d}>{d}</Body>)}</Panel>}
         {problem ? <Notice error text={problem} /> : null}
         <Pill kind="main" disabled={!!step} label={step || 'Make my film'} onPress={() => void make('film')} />
         <Pill disabled={!!step} label={`Preview the first ${plans?.preview_seconds ?? 10} seconds, free`} onPress={() => void make('preview')} />
