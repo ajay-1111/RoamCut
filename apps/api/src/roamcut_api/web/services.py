@@ -132,12 +132,16 @@ class Services:
 
     async def drop_file(self, key: str) -> None:
         """Delete a stored file, then forget it. If deleting fails, housekeeping tries again."""
+        await self.erase_file(key)
+        await self.supabase.remove(None, "files", key=f"eq.{key}")
+
+    async def erase_file(self, key: str) -> None:
+        """Delete a stored file, but remember whose it was."""
 
         async def erase(files: FilesPort) -> None:
             await files.delete(key)
 
         await self.registry.run("files", erase)
-        await self.supabase.remove(None, "files", key=f"eq.{key}")
 
     async def link(self, key: str, seconds: int = 900) -> str:
         """Make a link to a file that stops working on its own."""

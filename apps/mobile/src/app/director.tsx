@@ -3,7 +3,7 @@ import type { Tables } from '@roamcut/database';
 import { palette, planNames, sayLength, type FilmFormat, type LookName, type MoodName } from '@roamcut/shared';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Image, Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import { AiNotice } from '@/components/ai-notice';
 import { Art } from '@/components/art';
@@ -15,13 +15,14 @@ import { ThumbnailMaker } from '@/components/thumbnail';
 import { Body, card, Choices, Field, font, Notice, Panel, Pill, Rise, Row, Screen, Switch, tap, Title } from '@/components/ui';
 import { VoicePicker, type VoiceList } from '@/components/voices';
 import { api } from '@/lib/api';
-import { askDirector, kindIcons, withHook, type Answer, type Kind } from '@/lib/director';
+import { askDirector, changeFilm, kindIcons, withHook, type Answer, type Kind } from '@/lib/director';
+import { find } from '@/lib/folder';
 import { chooseScenes, longestFilm, type Allowance, type Scene } from '@/lib/films';
 import { useSettings } from '@/lib/settings';
 import type { Point } from '@/lib/place';
 import { supabase } from '@/lib/supabase';
 
-type Options = { ready: boolean; left: number; kinds: Kind[] };
+type Options = { ready: boolean; left: number; edits_left: number; kinds: Kind[] };
 type Direction = Tables<'directions'>;
 const FORMATS = [{ value: 'REEL', label: 'Reel, tall' }, { value: 'VLOG', label: 'Vlog, wide' }] as const;
 const LENGTHS: Record<FilmFormat, number[]> = { REEL: [15, 30, 45, 60], VLOG: [60, 120, 180, 240, 420] };
@@ -31,7 +32,8 @@ const CHECK_MS = 2500;
 
 /** Plans a whole film: people choose a type and name a place or share pictures, and we do the rest. */
 export default function Director() {
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { id, film } = useLocalSearchParams<{ id?: string; film?: string }>();
+  const { plans } = useSettings();
   const [options, setOptions] = useState<Options | null>(null);
   const [left, setLeft] = useState<Allowance | null>(null);
   const [voices, setVoices] = useState<VoiceList>({ languages: [], voices: [] });
@@ -57,7 +59,8 @@ export default function Director() {
     void (async () => {
       const [choices, list, mine, made] = await Promise.all([
         api<Options>('GET', '/v1/directions'), api<VoiceList>('GET', '/v1/voices'), supabase.rpc('film_allowance'),
-        supabase.from('directions').select('*').order('created_at', { ascending: false }).limit(6),
+        // Pictures are kept for a few days only, so older plans can no longer be made.
+        supabase.from('directions').select('*').gte('created_at', new Date(Date.now() - (plans?.keep_days ?? 7) * 86_400_000).toISOString()).order('created_at', { ascending: false }).limit(12),
       ]);
       if (choices.ok) setOptions(choices.data);
       else setProblem(choices.message);
@@ -70,7 +73,7 @@ export default function Director() {
       const wanted = (made.data ?? []).find((d) => (id ? d.id === id : d.status === 'QUEUED' || d.status === 'WORKING'));
       if (wanted) setDirection((now) => now ?? wanted);
     })();
-  }, [id]));
+  }, [id, plans?.keep_days]));
 
   // Looks in on a plan while it is being written.
   const busy = direction?.status === 'QUEUED' || direction?.status === 'WORKING';
@@ -81,7 +84,9 @@ export default function Director() {
       void supabase.from('directions').select('*').eq('id', waiting).maybeSingle().then(({ data }) => {
         if (!data) return;
         setDirection(data);
-        if (data.status === 'READY') tap('done');
+        if (data.status !== 'READY') return;
+        tap('done');
+        void api<Options>('GET', '/v1/directions').then((answer) => { if (answer.ok) setOptions(answer.data); });
       });
     }, CHECK_MS);
     return () => clearInterval(timer);
@@ -94,6 +99,9 @@ export default function Director() {
   const chosen = options?.kinds.find((k) => k.id === kind);
   const named = places.split(/[,\n]/).map((p) => p.trim()).filter((p) => p.length > 1).slice(0, 6);
   const missing = !kind ? 'Choose a type of film first.' : !named.length && !own.length ? 'Name a place, or add your own pictures.' : '';
+
+  // Only the latest version of each film.
+  const ready = past.filter((d) => d.status === 'READY' && !past.some((o) => o.edits_of === d.id && o.status === 'READY'));
 
   /** Sets how many voices there are. New ones are chosen to suit the mood. */
   function setCount(count: number) {
@@ -112,16 +120,18 @@ export default function Director() {
     setDirection(data);
   }
 
-  if (direction?.status === 'READY' && direction.answer) return <Plan key={direction.id} id={direction.id} answer={direction.answer as unknown as Answer} onAgain={() => setDirection(null)} />;
+  if (direction?.status === 'READY' && direction.answer) return <Plan key={direction.id} direction={direction} film={film ?? null} editsLeft={options?.edits_left ?? 0} lengths={lengths} onOpen={setDirection} onAgain={() => setDirection(null)} />;
   if (direction) {
     const failed = direction.status === 'FAILED';
+    const change = !!direction.wish;
+    const source = past.find((d) => d.id === direction.edits_of);
     return (
-      <Screen back title={failed ? 'That did not work' : 'Writing your film'}>
+      <Screen back title={failed ? 'That did not work' : change ? 'Changing your film' : 'Writing your film'}>
         <Rise style={{ gap: 14 }}>
           <Art name={failed ? 'clapper' : 'compass'} height={220} />
-          <Body>{failed ? `${direction.problem ?? ''} It did not use up your plan.` : 'We are looking at your pictures, checking the facts and writing your hook and script. This takes about a minute. You can leave and come back.'}</Body>
+          <Body>{failed ? `${direction.problem ?? ''} It did not use up your plan.` : change ? 'We are making your change and checking the facts again. This takes under a minute. You can leave and come back.' : 'We are looking at your pictures, checking the facts and writing your hook and script. This takes about a minute. You can leave and come back.'}</Body>
         </Rise>
-        {failed && <Pill kind="main" label="Try again" onPress={() => setDirection(null)} />}
+        {failed && <Pill kind="main" label={source ? 'Back to my film' : 'Try again'} onPress={() => setDirection(source ?? null)} />}
       </Screen>
     );
   }
@@ -205,10 +215,10 @@ export default function Director() {
         {options?.left === 0 && <Pill kind="outline" label="See plans" onPress={() => router.push('/plan')} />}
       </Rise>
 
-      {past.some((d) => d.status === 'READY') && (
+      {ready.length > 0 && (
         <Rise order={7} style={{ gap: 4 }}>
           <Title small>Written before</Title>
-          {past.filter((d) => d.status === 'READY').slice(0, 4).map((d) => <Row key={d.id} icon="wand" name={(d.answer as unknown as Answer).title} about={sayLength(Math.round((d.answer as unknown as Answer).design.length ?? 0))} onPress={() => setDirection(d)} />)}
+          {ready.slice(0, 4).map((d) => <Row key={d.id} icon="wand" name={(d.answer as unknown as Answer).title} about={sayLength(Math.round((d.answer as unknown as Answer).design.length ?? 0))} onPress={() => setDirection(d)} />)}
         </Rise>
       )}
     </Screen>
@@ -216,7 +226,9 @@ export default function Director() {
 }
 
 /** A finished plan: choose an opening line and thumbnail, then make the film with one tap. */
-function Plan({ id, answer, onAgain }: { id: string; answer: Answer; onAgain: () => void }) {
+function Plan({ direction, film, editsLeft, lengths, onOpen, onAgain }: { direction: Direction; film: string | null; editsLeft: number; lengths: number[]; onOpen: (next: Direction) => void; onAgain: () => void }) {
+  const { id } = direction;
+  const answer = useMemo(() => direction.answer as unknown as Answer, [direction.answer]);
   const { plans } = useSettings();
   const [hook, setHook] = useState(0);
   const [links, setLinks] = useState<Record<string, string>>({});
@@ -228,15 +240,22 @@ function Plan({ id, answer, onAgain }: { id: string; answer: Answer; onAgain: ()
   // The pictures are private, so each needs its own link.
   useEffect(() => {
     for (const key of new Set([answer.thumbnail_key, ...answer.design.scenes.filter((s) => s.kind === 'photo').map((s) => s.key)])) {
-      void api<{ url: string }>('GET', `/v1/files?key=${encodeURIComponent(key)}`).then((link) => { if (link.ok) setLinks((now) => ({ ...now, [key]: link.data.url })); });
+      void find(key).then((link) => { if (link.ok) setLinks((now) => ({ ...now, [key]: link.data })); });
     }
   }, [answer]);
+
+  /** Opens the version before this one. */
+  async function undo() {
+    const { data } = await supabase.from('directions').select('*').eq('id', direction.edits_of!).maybeSingle();
+    if (data) onOpen(data);
+    else setProblem('The version before this one has gone.');
+  }
 
   /** Makes the film exactly as planned, or its free opening seconds. */
   async function make(what: 'preview' | 'film') {
     setProblem('');
     setStep('Sending');
-    const sent = await api<{ id: string }>('POST', '/v1/films', { title: answer.title, format: answer.format, design: withHook(answer, hook), make: what });
+    const sent = await api<{ id: string }>('POST', '/v1/films', { film_id: film, direction_id: id, title: answer.title, format: answer.format, design: withHook(answer, hook), make: what });
     setStep('');
     if (!sent.ok) return setProblem(`${sent.message.replace(/\.$/, '')}.`);
     router.replace(`/film?id=${sent.data.id}`);
@@ -244,6 +263,8 @@ function Plan({ id, answer, onAgain }: { id: string; answer: Answer; onAgain: ()
 
   return (
     <Screen back title={answer.title}>
+      {answer.reply ? <Notice text={answer.reply} /> : null}
+      {direction.edits_of && <Pill small label="Go back to the version before" onPress={() => void undo()} />}
       <Rise style={{ gap: 12 }}>
         <Title small>Thumbnail</Title>
         <ThumbnailMaker format={answer.format} words={answer.covers[0] ?? answer.title} ideas={answer.covers} from={{ key: cover.key, at: cover.start, focus: cover.focus ?? 0.5, look: answer.design.look ?? null, cut: cover.cut ?? false, extras: cover.extras ?? [] }} url={links[answer.thumbnail_key]} />
@@ -282,8 +303,10 @@ function Plan({ id, answer, onAgain }: { id: string; answer: Answer; onAgain: ()
         {problem ? <Notice error text={problem} /> : null}
         <Pill kind="main" disabled={!!step} label={step || 'Make my film'} onPress={() => void make('film')} />
         <Pill disabled={!!step} label={`Preview the first ${plans?.preview_seconds ?? 10} seconds, free`} onPress={() => void make('preview')} />
-        <Pill label="Change anything first" onPress={() => router.push(`/film?plan=${id}&hook=${hook}`)} />
+        <Pill label="Change it by hand" onPress={() => router.push(`/film?plan=${id}&hook=${hook}`)} />
       </Rise>
+
+      <Editor direction={direction} left={editsLeft} lengths={lengths} onOpen={onOpen} />
 
       <Rise order={4} style={{ gap: 12 }}>
         <Title small>Words for your post</Title>
@@ -302,6 +325,46 @@ function Plan({ id, answer, onAgain }: { id: string; answer: Answer; onAgain: ()
       <AiNotice about={answer.title} />
       <Pill label="Start a different film" onPress={onAgain} />
     </Screen>
+  );
+}
+
+const IDEAS = ['Make it funnier', 'Start with something more surprising', 'Use simpler words', 'Slow down and say less', 'Make the ending stronger', 'More dates and numbers'];
+
+/** Where people say what to change, in their own words, as often as their plan allows. */
+function Editor({ direction, left, lengths, onOpen }: { direction: Direction; left: number; lengths: number[]; onOpen: (next: Direction) => void }) {
+  const brief = direction.brief as unknown as { seconds: number; uploads?: { key: string }[] };
+  const [wish, setWish] = useState('');
+  const [seconds, setSeconds] = useState(brief.seconds);
+  const [fresh, setFresh] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState('');
+  const options = [...new Set([...lengths, brief.seconds])].sort((a, b) => a - b);
+
+  /** Sends the change, then waits for the new version. */
+  async function send() {
+    setBusy(true);
+    setProblem('');
+    const answer = await changeFilm(direction.id, wish.trim(), seconds, fresh, (brief.uploads ?? []).map((u) => u.key));
+    if (answer.ok) {
+      const { data } = await supabase.from('directions').select('*').eq('id', answer.data.id).maybeSingle();
+      if (data) return onOpen(data);
+    }
+    setBusy(false);
+    setProblem(answer.ok ? 'We lost our connection. Try again.' : answer.message);
+  }
+
+  return (
+    <Rise order={3} style={{ gap: 12 }}>
+      <Title small>Change it in words</Title>
+      <Body>{`Tell the AI editor what you want, and it changes only that. ${left < 0 ? 'Your plan has no monthly limit.' : `${left} change${left === 1 ? '' : 's'} left this month.`}`}</Body>
+      <Field label="What should we change?" multiline maxLength={600} placeholder="Open with the sunset, and say that entry is free on Fridays" value={wish} onChangeText={setWish} />
+      <View style={styles.files}>{IDEAS.map((idea) => <Pill key={idea} small label={idea} onPress={() => setWish((now) => (now.includes(idea) ? now : `${now ? `${now.replace(/\.?$/, '.')} ` : ''}${idea}`))} />)}</View>
+      {options.length > 1 && <Choices options={options.map((n) => ({ value: String(n), label: n < 60 ? `${n}s` : `${n / 60} min` }))} value={String(seconds)} onChange={(n) => setSeconds(Number(n))} />}
+      <Switch name="Look for new pictures too" about="Takes a little longer" on={fresh} onChange={setFresh} />
+      {problem ? <Notice error text={problem} /> : null}
+      <Pill kind="solid" disabled={busy || wish.trim().length < 2 || left === 0} label={busy ? 'Sending' : left === 0 ? 'No changes left this month' : 'Change my film'} onPress={() => void send()} />
+      {left === 0 && <Pill kind="outline" label="See plans" onPress={() => router.push('/plan')} />}
+    </Rise>
   );
 }
 

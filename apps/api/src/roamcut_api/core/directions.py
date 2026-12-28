@@ -307,6 +307,8 @@ class Shown:
     url: str = ""
     credit: str = ""
     page: str = ""
+    # Where a small copy is, so that it can be looked at again.
+    small: str = ""
     # What the picture editor thought of it.
     focus: float | None = None
     cut: bool = False
@@ -450,6 +452,19 @@ def write_request(
         "pictures": pictures,
     }
     return instructions, json.dumps(material, ensure_ascii=False), images
+
+
+def ask_for_change(wish: str, script: dict[str, Any]) -> str:
+    """Tell the writer what the maker wants changed, and to leave everything else alone."""
+    return (
+        "\n\nThis film has already been written, and its maker has watched it. Here it is:\n"
+        f"{json.dumps(script, ensure_ascii=False)[:40_000]}\n"
+        f"The maker asks for this change: {json.dumps(wish, ensure_ascii=False)}\n"
+        "Do what they ask, as far as the rules allow. Keep everything they did not mention "
+        "exactly as it is, word for word, and answer with the whole film. Anything they tell you "
+        "as a fact is in the maker's notes, source 0. In `tip`, say in one short, friendly "
+        "sentence what you changed. If you could not do something, say what and why."
+    )
 
 
 def _figures(text: str) -> set[str]:

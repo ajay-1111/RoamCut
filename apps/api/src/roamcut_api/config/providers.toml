@@ -81,7 +81,7 @@ settings = { base_url = "https://api.openverse.org", hosts = ["live.staticflickr
 [jobs.pictures.options.met]
 label = "The Metropolitan Museum of Art"
 class = "pictures:MetPictures"
-settings = { base_url = "https://collectionapi.metmuseum.org", hosts = ["images.metmuseum.org"] }
+settings = { base_url = "https://collectionapi.metmuseum.org", hosts = ["images.metmuseum.org", "images2.metmuseum.org"] }
 [jobs.pictures.options.cleveland]
 label = "The Cleveland Museum of Art"
 class = "pictures:ClevelandPictures"
@@ -252,6 +252,24 @@ label = "Gemini 4 Carbon"
 class = "ai:GeminiAI"
 secrets = { api_key = "GEMINI_API_KEY" }
 settings = { base_url = "https://generativelanguage.googleapis.com", model = "gemini-4-carbon", usd_per_million_in = 4.00, usd_per_million_out = 20.00, generation = { mediaResolution = "MEDIA_RESOLUTION_LOW" } }
+
+# Changes a script when its maker asks. The director takes over if this one gets it wrong.
+[jobs.reviser]
+label = "Film changes"
+active = "claude_haiku"
+backup = "gemini_flash"
+enabled = true
+auto_failover = true
+[jobs.reviser.options.claude_haiku]
+label = "Claude Haiku"
+class = "ai:ClaudeAI"
+secrets = { api_key = "ANTHROPIC_API_KEY" }
+settings = { base_url = "https://api.anthropic.com", model = "claude-haiku-5-5", usd_per_million_in = 0.10, usd_per_million_out = 0.50 }
+[jobs.reviser.options.gemini_flash]
+label = "Gemini Flash"
+class = "ai:GeminiAI"
+secrets = { api_key = "GEMINI_API_KEY" }
+settings = { base_url = "https://generativelanguage.googleapis.com", model = "gemini-3.8-flash", usd_per_million_in = 1.50, usd_per_million_out = 7.50, generation = { mediaResolution = "MEDIA_RESOLUTION_LOW" } }
 
 # Reads the finished script against its sources, without having written it.
 [jobs.fact_checker]

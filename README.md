@@ -32,6 +32,8 @@ For travellers, and for small, medium and big content creators: find the spot, f
 | **Eighteen moods** | Bold history, a news desk, true crime, romance, promotion, comedy, sport and more. A mood sets the writing, the way the voice acts, the music and the pace together, and is chosen to suit the subject |
 | **Clear consent** | Nobody signs up before reading and agreeing to the terms, and each agreement is kept with its version and time. Location, camera and photos are explained before the phone asks, and saying no never blocks a film. Every film says it was made by AI, with a way to reach support |
 | **Photos from where you are** | With your permission, finds the places around you and free photos taken within a kilometre. Your position is only ever kept to the nearest street |
+| **Change it in words** | Say what you want, such as “start with the sunset”, and the AI editor changes only that, under the same fact checks. Every version is kept, so you can go back |
+| **Your phone keeps your films** | Films and pictures live in a RoamCut folder on the phone. The server borrows them while it works and deletes its copies once the phone has them, or after 7 days |
 | **Reels and vlogs** | Join clips and photos into a 1-minute reel or a 7-minute vlog. Google voices read your script, one narrator or a whole cast, in 10 languages |
 | **Live map** | See clips that vanish after 12 hours and passes from places nearby. Posts start anonymous and 30 minutes late |
 | **Creators** | Keep scripts and clips in a studio, share a media kit with checked YouTube and Instagram numbers, apply for paid deals, and check a contract for costly clauses |

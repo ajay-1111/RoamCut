@@ -53,6 +53,6 @@ export async function upload(uri: string, kind: 'clip' | 'photo' | 'wardrobe'): 
 /** Opens the phone's share menu, which includes saving to photos. */
 export async function shareClip(url: string, picture = false): Promise<void> {
   if (Platform.OS === 'web') { window.open(url, '_blank', 'noopener'); return; }
-  const file = await File.downloadFileAsync(url, new File(Paths.cache, `roamcut-${Date.now()}.${picture ? 'jpg' : 'mp4'}`));
+  const file = url.startsWith('file:') ? new File(url) : await File.downloadFileAsync(url, new File(Paths.cache, `roamcut-${Date.now()}.${picture ? 'jpg' : 'mp4'}`));
   await Sharing.shareAsync(file.uri, picture ? { mimeType: 'image/jpeg', UTI: 'public.jpeg' } : { mimeType: 'video/mp4', UTI: 'public.mpeg-4' });
 }

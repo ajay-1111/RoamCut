@@ -450,9 +450,14 @@ def heading_row(text: str, size: int, look: Look, row: int, on_photo: bool) -> S
         base = np.full_like(art, look.ink)
         whole = _over(np.full_like(art, 255), base, dark)
         return cut(_over(whole, art, mask), light)
-    ink = (255, 255, 255) if on_photo else look.ink
-    art, mask = letters(name, size, text, ink, int(size * 0.12))
-    return cut(art, mask)
+    if on_photo:
+        return cut(*letters(name, size, text, (255, 255, 255), int(size * 0.12)))
+    # A soft light behind the words keeps them readable where they cross a dark picture.
+    art, mask = letters(name, size, text, look.ink, int(size * 0.3))
+    light = cv2.dilate(mask, _round(int(size * 0.07) | 1))
+    light = cv2.GaussianBlur(light, (0, 0), size * 0.06)
+    light = cv2.max(cv2.multiply(light, 1.5), mask)
+    return cut(_over(np.full_like(art, look.second), art, mask), light)
 
 
 def scrap(wide: int, high: int, seed: int) -> Sprite:

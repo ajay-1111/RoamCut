@@ -4,6 +4,7 @@ import { sceneLength, type FilmFormat, type LookName, type MoodName } from '@roa
 import * as ImagePicker from 'expo-image-picker';
 import { Platform } from 'react-native';
 import { api, type Result } from './api';
+import { find, keep, lend } from './folder';
 import { toJpeg, upload } from './media';
 
 export type Voice = { id: string; name: string; about: string; language: string };
@@ -46,7 +47,7 @@ export async function chooseScenes(room: number): Promise<Scene[]> {
 export const filmLength = (scenes: Scene[]) => scenes.reduce((sum, s) => sum + sceneLength(s.seconds, s.lines), 0);
 
 /** Uploads what is new, then asks for the preview or the film. Returns the film's ID. */
-export async function sendFilm(draft: Draft, make: 'preview' | 'film', filmId: string | null, onStep: (words: string) => void, onKey: (scene: string, key: string) => void): Promise<Result<{ id: string; seconds: number }>> {
+export async function sendFilm(draft: Draft, make: 'preview' | 'film', filmId: string | null, planId: string | null, onStep: (words: string) => void, onKey: (scene: string, key: string) => void): Promise<Result<{ id: string; seconds: number }>> {
   const keys = new Map(draft.scenes.map((s) => [s.id, s.key]));
   const waiting = draft.scenes.filter((s) => !s.key);
   for (const [i, scene] of waiting.entries()) {
@@ -54,11 +55,14 @@ export async function sendFilm(draft: Draft, make: 'preview' | 'film', filmId: s
     const sent = await upload(scene.uri, scene.kind);
     if (!sent.ok) return sent;
     keys.set(scene.id, sent.data);
+    await keep(sent.data, scene.uri);
     onKey(scene.id, sent.data);
   }
   onStep('Sending');
+  const lent = await lend(draft.scenes.flatMap((s) => [keys.get(s.id)!, ...(s.extras ?? []).map((e) => e.key)]));
+  if (!lent.ok) return lent;
   return api('POST', '/v1/films', {
-    film_id: filmId, title: draft.title.trim() || 'My film', format: draft.format, make,
+    film_id: filmId, direction_id: planId, title: draft.title.trim() || 'My film', format: draft.format, make,
     design: {
       music: draft.music === 'none' ? null : draft.music, captions: draft.captions, keep_sound: draft.sound, headline: draft.headline.trim(), look: draft.look, opening: draft.opening, mood: draft.mood,
       scenes: draft.scenes.map((s) => ({
@@ -81,12 +85,12 @@ export async function openFilm(film: Pick<Tables<'films'>, 'title' | 'format' | 
     const at = cast.findIndex((s) => s.voice === voice);
     return at >= 0 ? at : cast.push({ name: voices.find((v) => v.id === voice)?.name ?? 'Voice', voice }) - 1;
   };
-  const links = await Promise.all(saved.scenes.map((s) => api<{ url: string }>('GET', `/v1/files?key=${encodeURIComponent(s.key)}`)));
+  const links = await Promise.all(saved.scenes.map((s) => find(s.key)));
   return {
     title: film.title, format: film.format, music: saved.music ?? 'none', captions: saved.captions, sound: saved.keep_sound, headline: saved.headline ?? '', look: saved.look ?? null, opening: saved.opening ?? 'slam', mood: saved.mood ?? null,
     scenes: saved.scenes.map((s, i) => {
       const link = links[i]!;
-      return { id: newId(), kind: s.kind, key: s.key, uri: link.ok ? link.data.url : '', length: 0, start: s.start, seconds: s.seconds, fill: s.fill, focus: s.focus, ...styling(s), lines: s.lines.map((l) => ({ who: who(l.voice), text: l.text })) };
+      return { id: newId(), kind: s.kind, key: s.key, uri: link.ok ? link.data : '', length: 0, start: s.start, seconds: s.seconds, fill: s.fill, focus: s.focus, ...styling(s), lines: s.lines.map((l) => ({ who: who(l.voice), text: l.text })) };
     }),
     cast,
   };

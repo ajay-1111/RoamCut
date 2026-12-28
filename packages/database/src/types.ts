@@ -412,6 +412,23 @@ export type Database = {
           { foreignKeyName: 'deal_applications_creator_id_fkey'; columns: ["creator_id"]; isOneToOne: false; referencedRelation: 'profiles'; referencedColumns: ["id"] },
         ];
       };
+      direction_research: {
+        Row: {
+          direction_id: string;
+          found: Json;
+        };
+        Insert: {
+          direction_id: string;
+          found: Json;
+        };
+        Update: {
+          direction_id?: string;
+          found?: Json;
+        };
+        Relationships: [
+          { foreignKeyName: 'direction_research_direction_id_fkey'; columns: ["direction_id"]; isOneToOne: false; referencedRelation: 'directions'; referencedColumns: ["id"] },
+        ];
+      };
       directions: {
         Row: {
           id: string;
@@ -424,6 +441,8 @@ export type Database = {
           started_at: string | null;
           created_at: string;
           updated_at: string;
+          edits_of: string | null;
+          wish: string;
         };
         Insert: {
           id?: string;
@@ -436,6 +455,8 @@ export type Database = {
           started_at?: string | null;
           created_at?: string;
           updated_at?: string;
+          edits_of?: string | null;
+          wish?: string;
         };
         Update: {
           id?: string;
@@ -448,8 +469,11 @@ export type Database = {
           started_at?: string | null;
           created_at?: string;
           updated_at?: string;
+          edits_of?: string | null;
+          wish?: string;
         };
         Relationships: [
+          { foreignKeyName: 'directions_edits_of_fkey'; columns: ["edits_of"]; isOneToOne: false; referencedRelation: 'directions'; referencedColumns: ["id"] },
           { foreignKeyName: 'directions_owner_id_fkey'; columns: ["owner_id"]; isOneToOne: false; referencedRelation: 'profiles'; referencedColumns: ["id"] },
         ];
       };
@@ -617,6 +641,7 @@ export type Database = {
           kind: string;
           created_at: string;
           credit: string;
+          on_phone_at: string | null;
         };
         Insert: {
           key: string;
@@ -624,6 +649,7 @@ export type Database = {
           kind: string;
           created_at?: string;
           credit?: string;
+          on_phone_at?: string | null;
         };
         Update: {
           key?: string;
@@ -631,6 +657,7 @@ export type Database = {
           kind?: string;
           created_at?: string;
           credit?: string;
+          on_phone_at?: string | null;
         };
         Relationships: [
           { foreignKeyName: 'files_owner_id_fkey'; columns: ["owner_id"]; isOneToOne: false; referencedRelation: 'profiles'; referencedColumns: ["id"] },
@@ -732,6 +759,7 @@ export type Database = {
           started_at: string | null;
           created_at: string;
           updated_at: string;
+          direction_id: string | null;
         };
         Insert: {
           id?: string;
@@ -752,6 +780,7 @@ export type Database = {
           started_at?: string | null;
           created_at?: string;
           updated_at?: string;
+          direction_id?: string | null;
         };
         Update: {
           id?: string;
@@ -772,8 +801,10 @@ export type Database = {
           started_at?: string | null;
           created_at?: string;
           updated_at?: string;
+          direction_id?: string | null;
         };
         Relationships: [
+          { foreignKeyName: 'films_direction_id_fkey'; columns: ["direction_id"]; isOneToOne: false; referencedRelation: 'directions'; referencedColumns: ["id"] },
           { foreignKeyName: 'films_owner_id_fkey'; columns: ["owner_id"]; isOneToOne: false; referencedRelation: 'profiles'; referencedColumns: ["id"] },
         ];
       };
@@ -1645,6 +1676,7 @@ export type Database = {
       deliver_deal: { Args: { application: string; url: string }; Returns: undefined };
       directions_left: { Args: never; Returns: number };
       drop_push_token: { Args: { device_token: string }; Returns: undefined };
+      edits_left: { Args: never; Returns: number };
       end_subscription: { Args: { subscription: string }; Returns: undefined };
       executive_days: { Args: { first_day: string; last_day: string }; Returns: { day: string; new_users: number; active_users: number; content: number; checkins: number; b2c_minor: number; b2b_minor: number; ai_calls: number; ai_micros: number; incidents: number }[] };
       executive_now: { Args: never; Returns: { users: number; monthly_users: number; paying: number; partners: number; open_incidents: number; late_incidents: number; payroll_minor: number; roles: Json; tiers: Json }[] };
@@ -1652,10 +1684,11 @@ export type Database = {
       film_allowance: { Args: never; Returns: { tier: Database['public']['Enums']['subscription_tier']; reels_left: number; reel_seconds: number; vlogs_left: number; vlog_seconds: number; previews_left: number; extra_reels: number; extra_vlogs: number; refills_on: string; ends_on: string }[] };
       find_people: { Args: { search: string }; Returns: { id: string; email: string; display_name: string; role: Database['public']['Enums']['user_role']; tier: Database['public']['Enums']['subscription_tier']; created_at: string }[] };
       finish_delivery: { Args: { delivery: string; sent: boolean; problem?: string }; Returns: undefined };
-      finish_direction: { Args: { direction: string; answer: Json; trouble?: string }; Returns: undefined };
+      finish_direction: { Args: { direction: string; answer: Json; trouble?: string; research?: Json }; Returns: undefined };
       finish_film: { Args: { film: string; made_key: string; made_seconds: number; trouble?: string }; Returns: undefined };
       get_employee_pii: { Args: { employee: string }; Returns: { national_id: string; bank_sort_code: string; bank_account: string }[] };
       join_family: { Args: { code: string }; Returns: undefined };
+      keep_on_phone: { Args: { owner: string; film: string }; Returns: string[] };
       live_checkins: { Args: { near_lat?: number; near_lng?: number }; Returns: { id: string; spot_id: string; place: string; latitude: number; longitude: number; video_key: string; duration_seconds: number; display_name: string; is_mine: boolean }[] };
       live_offers: { Args: { near_lat?: number; near_lng?: number }; Returns: { id: string; kind: Database['public']['Enums']['campaign_kind']; title: string; terms: string; price_minor: number; discount_pct: number; currency: string; left_today: number; business_name: string; spot_id: string; place: string; latitude: number; longitude: number }[] };
       mark_active: { Args: never; Returns: undefined };
@@ -1667,6 +1700,7 @@ export type Database = {
       partner_report: { Args: { partner: string; days?: number }; Returns: { seen: number; opened: number; taken: number; used: number; clips: number; income_minor: number; deals_minor: number }[] };
       purge_expired_checkins: { Args: never; Returns: string[] };
       queue_direction: { Args: { owner: string; wanted: Json }; Returns: string };
+      queue_edit: { Args: { owner: string; source: string; wanted: Json; wish: string }; Returns: string };
       queue_film: { Args: { owner: string; film: string; film_title: string; kind: Database['public']['Enums']['film_format']; film_design: Json; film_seconds: number; only_preview: boolean }; Returns: string };
       raise_alerts: { Args: never; Returns: number };
       record_offer_views: { Args: { campaigns: string[]; were_opened?: boolean }; Returns: undefined };
