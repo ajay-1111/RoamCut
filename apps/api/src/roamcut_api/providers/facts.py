@@ -1,6 +1,8 @@
 # RoamCut. Author: Ajay Reddy Gopu
 """Sources of facts that a script may use."""
 
+from typing import Any
+
 import httpx
 
 from roamcut_api.providers.ports import Fact, Settings
@@ -76,8 +78,15 @@ class WikipediaFacts:
                 page["title"],
                 page["extract"][:letters],
                 page["fullurl"],
-                *((spot[0]["lat"], spot[0]["lon"]) if (spot := page.get("coordinates")) else ()),
+                *_where(page),
+                "Wikipedia, CC BY-SA 4.0",
             )
             for page in sorted(pages, key=lambda page: page.get("index", 0))
             if page.get("extract")
         ]
+
+
+def _where(page: dict[str, Any]) -> tuple[float | None, float | None]:
+    """Read where a thing is, if its article says."""
+    spots = page.get("coordinates")
+    return (spots[0]["lat"], spots[0]["lon"]) if spots else (None, None)

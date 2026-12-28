@@ -15,8 +15,8 @@ from roamcut_api.core.directions import KINDS, Problem, read_answer
 from roamcut_api.core.looks import LOOKS, USUAL
 from roamcut_api.core.sounds import RATE, sound
 from roamcut_api.providers.cutouts import OnnxCutouts
-from roamcut_api.providers.paper import FONTS, font_for, rows_for
-from roamcut_api.providers.ports import Extra, FilmPlan, Shot, Words
+from roamcut_api.providers.paper import FONTS, cutting, font_for, rows_for
+from roamcut_api.providers.ports import Extra, FilmPlan, Quote, Shot, Words
 from roamcut_api.providers.registry import Registry
 from roamcut_api.providers.styled import split_captions
 from roamcut_api.shared.errors import ProviderNotReady, ProviderRejected
@@ -24,6 +24,11 @@ from tests.test_directions import FACTS, SHOWN, answer, brief
 from tests.test_films import recording
 
 needs_ffmpeg = pytest.mark.skipif(not shutil.which("ffmpeg"), reason="FFmpeg is not installed")
+
+
+QUOTE = Quote(
+    "The bridge fell down twice in 1281.", "fell down twice", "Wikipedia", "London Bridge"
+)
 
 
 @pytest.fixture
@@ -74,7 +79,7 @@ async def test_every_style_makes_a_film(
         ),
         Shot("clip.mp4", False, 0.2, 0.8, 1, headline="A clip"),
         Shot("wide.jpg", True, 0, 0, 1, extras=(Extra("tall.jpg", True), Extra("wide.jpg"))),
-        Shot("wide.jpg", True, 0, 0, 0.8, cut=True),
+        Shot("wide.jpg", True, 0, 0, 0.8, cut=True, quote=QUOTE),
     )  # fmt: skip
     maker = Registry(httpx.AsyncClient(), env={}).build("film", "ffmpeg")
     plan = FilmPlan(*size, shots, look=look, opening="flash", beat=recording(1), stop_after=4.5)
@@ -171,3 +176,16 @@ async def test_only_the_right_cutout_model_is_accepted() -> None:
     assert mask is not None
     assert mask[100, 200] > 200, "the tower stays"
     assert mask[20, 50] < 50, "the sky goes"
+
+
+def test_a_highlighter_runs_along_the_right_words() -> None:
+    made = cutting(QUOTE, 700, 500, LOOKS["documentary"], 1)
+    [box] = made.boxes
+    assert box[2] - box[0] > 100
+    before, half, done = (made.marked(part).art for part in (0, 0.5, 1))
+    row = (box[1] + box[3]) // 2
+    left, right = box[0] + 20, box[2] - 20
+    assert (before[row, left] == made.sprite.art[row, left]).all()
+    assert (half != before)[box[1] : box[3], box[0] : left].any()
+    assert not (half != before)[box[1] : box[3], right:].any(), "it has not got there yet"
+    assert (done != before)[box[1] : box[3], right:].any()

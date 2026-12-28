@@ -6,7 +6,7 @@ import type { Scene, Speaker } from '@/lib/films';
 import { Clip } from './clip';
 import { Icon } from './icon';
 import { TrimBar } from './trim-bar';
-import { card, Choices, Field, font, Pill, Switch, tap } from './ui';
+import { Body, card, Choices, Field, font, Pill, Switch, tap } from './ui';
 
 const PHOTO_TIMES = [2, 3, 4, 6, 8].map((n) => ({ value: String(n), label: `${n}s` }));
 
@@ -51,6 +51,7 @@ export function SceneCard({ scene, number, last, open, cast, speaking, styled, o
               <Field label="Heading" maxLength={40} value={scene.heading ?? ''} onChangeText={(heading) => onChange({ heading })} />
               <Field label="Stamp, such as a year" maxLength={14} value={scene.stamp ?? ''} onChangeText={(stamp) => onChange({ stamp })} />
               <Field label="Typed note" maxLength={80} value={scene.note ?? ''} onChangeText={(note) => onChange({ note })} />
+              {scene.quote && <View style={{ gap: 8 }}><Body>{`Shows a paragraph from ${scene.quote.publisher}, with “${scene.quote.highlight}” highlighted.`}</Body><Pill small label="Take the paragraph out" onPress={() => onChange({ quote: null })} /></View>}
               {scene.kind === 'photo' && <Switch name="Cut out the subject" about="Best with one clear thing in the picture" on={!!scene.cut} onChange={(cut) => onChange({ cut })} />}
             </>
           ) : <Switch name="Fill the screen" about="Off shows the whole picture with a soft surround" on={!!scene.fill} onChange={(fill) => onChange({ fill })} />}

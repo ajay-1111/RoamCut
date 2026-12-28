@@ -26,6 +26,8 @@ For travellers, and for small, medium and big content creators: find the spot, f
 | --- | --- |
 | **Film** | Spot a landmark and get a short script from credited facts, a framing tip and the light right now. Trim, caption, add one of RoamCut's own beats and cut in time |
 | **Films made for you** | Pick a type, such as history, promotion or review, and name a place or share your pictures. AI writes a hook and script from checked facts, picks free photos, makes the thumbnail and builds the film |
+| **A research team** | A scout plans the search, a picture editor picks the sharpest photos, a writer tells the story and a separate checker reads it against its sources. Gemini and Claude both work here, and one key is enough |
+| **Real sources on screen** | Paragraphs from Wikipedia and open university research appear as torn paper, copied word for word, with a highlighter that follows the voice |
 | **Six styles** | Documentary paper cut-outs joined by red thread, romance, funny, travel, science and cinema. Subjects are cut out of real photos, headings and stamps land with the voice, and thumbnails are 4K |
 | **Reels and vlogs** | Join clips and photos into a 1-minute reel or a 7-minute vlog. Google voices read your script, one narrator or a whole cast, in 10 languages |
 | **Live map** | See clips that vanish after 12 hours and passes from places nearby. Posts start anonymous and 30 minutes late |
@@ -245,6 +247,9 @@ merges only when all checks pass. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 **Providers**
 
+- Set `GEMINI_API_KEY`, `ANTHROPIC_API_KEY` or both. With both, one company's model checks the other's.
+- Set `PEXELS_API_KEY` (free) for modern photos. Wikimedia, the Met, the Cleveland Museum of Art and NASA
+  need no key. `OPENALEX_API_KEY` is optional.
 - Set `OPENVERSE_CLIENT_ID` and `OPENVERSE_CLIENT_SECRET` (free), or picture searches stop after a few
   an hour whenever Wikimedia is busy.
 - Only public domain, CC0 and CC BY photos are used. CC BY photos carry a small credit on screen, and

@@ -20,7 +20,7 @@ from roamcut_api.core.sounds import RATE, Sound, sound
 from roamcut_api.providers import paper
 from roamcut_api.providers.film import FRAMES, FfmpegFilms
 from roamcut_api.providers.paper import Art, Sprite
-from roamcut_api.providers.ports import FilmPlan, FindSubject, LoadFile, Made, Shot
+from roamcut_api.providers.ports import FilmPlan, FindSubject, LoadFile, Made, Quote, Shot
 from roamcut_api.shared.errors import ProviderRejected
 
 LARGEST_PHOTO = 4600
@@ -240,7 +240,10 @@ class _Studio:
         )
         focuses = [shot.focus, *(extra.focus for extra in shot.extras)]
         fills = look.full_every and i % look.full_every == look.full_every - 1
-        if len(photos) == 1 and (fills or look.full_every == 1):
+        if shot.quote and not self.still:
+            self._paragraph(page, i, shot, shot.quote, photos, masks)
+            shot = replace(shot, stamp="", note="", circle=None)
+        elif len(photos) == 1 and (fills or look.full_every == 1):
             self._fill_screen(page, i, shot, photos[0], masks[0])
         elif len(photos) == 1:
             self._one_piece(page, i, shot, photos[0], masks[0])
@@ -395,6 +398,51 @@ class _Studio:
         across = (mask.shape[1] * x - x0) / (x1 - x0) - 0.5
         down = (mask.shape[0] * y - y0) / (y1 - y0) - 0.5
         return float(np.clip(across, -0.5, 0.5) * wide), float(np.clip(down, -0.5, 0.5) * high)
+
+    def _paragraph(
+        self,
+        page: Page,
+        i: int,
+        shot: Shot,
+        quote: Quote,
+        photos: list[Art],
+        masks: list[Art | None],
+    ) -> None:
+        """A picture with a paragraph from its source, and a highlighter that follows the voice."""
+        w, h = self.w, self.h
+        side = 1 if i % 2 else -1
+        if self.tall:
+            spot, size = self._spot(0.5, 0.345), (int(w * 0.86), int(h * 0.30))
+            place, wide, most = self._spot(0.5, 0.625), int(w * 0.94), int(h * 0.36)
+        else:
+            spot, size = self._spot(0.2, 0.66), (int(w * 0.32), int(h * 0.40))
+            place, wide, most = self._spot(0.68, 0.46), int(w * 0.6), int(h * 0.76)
+        made = None
+        if masks[0] is not None and shot.photo:
+            made = paper.scissors(photos[0], masks[0], (size[0], int(size[1] * 1.2)), self.look)
+        art = made or paper.frame(paper.fit(photos[0], *size, shot.focus), self.look, i)
+        back = Item(art, *spot, 2.0 * side, 1, 0.05, "rise" if made else "drop")
+        if not shot.photo:
+            back.film = self._framed_clip(i, shot, size)
+        page.items.append(back)
+        sheet = paper.cutting(quote, wide, most, self.look, i)
+        said = sentence_starts(shot)
+        # It starts once the paper has landed and the voice has reached the point.
+        start = max(said[0] if said else 0, 0.45) + 0.55
+        length = min(max(shot.seconds * 0.38, 1.0), 2.8)
+        steps: dict[int, Sprite] = {}
+
+        def picture(t: float) -> Sprite:
+            step = round(ease((t - start) / length) * 60)
+            if step not in steps:
+                steps.clear()
+                steps[step] = sheet.marked(step / 60)
+            return steps[step]
+
+        angle = -0.9 * side if self.look.steps < 30 else 0
+        page.items.append(Item(sheet.sprite, *place, angle, 1.2, 0.3, "drop", 1.8, picture))
+        page.sounds += [(0.12, "paper"), (0.4, "paper"), (start, "scribble")]
+        page.pin = (spot[0] - size[0] * 0.36 * side, spot[1] - size[1] * 0.42)
 
     def _several(
         self,

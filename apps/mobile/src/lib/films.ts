@@ -12,7 +12,9 @@ export type Speaker = { name: string; voice: string };
 /** `length` is the whole clip, or 0 until it has loaded. `key` is set once it is uploaded. */
 export type Scene = { id: string; kind: 'clip' | 'photo'; uri: string; key?: string; length: number; start: number; seconds: number; lines: { who: number; text: string }[]; fill?: boolean; focus?: number } & Styling;
 /** What styled films add to a scene. */
-export type Styling = { cut?: boolean; heading?: string; stamp?: string; note?: string; circle?: [number, number] | null; extras?: { key: string; cut: boolean; focus: number }[] };
+export type Styling = { cut?: boolean; heading?: string; stamp?: string; note?: string; circle?: [number, number] | null; extras?: { key: string; cut: boolean; focus: number }[]; quote?: Quote | null };
+/** A paragraph copied from a source. It can be taken out, but never rewritten. */
+export type Quote = { text: string; highlight: string; publisher: string; title: string; before: string; after: string };
 export type Opening = 'slam' | 'flash' | 'drop';
 export type Music = 'none' | 'calm' | 'bright' | 'punchy' | 'pulse';
 export type Draft = { title: string; format: FilmFormat; scenes: Scene[]; cast: Speaker[]; music: Music; captions: boolean; sound: boolean; headline: string; look: LookName | null; opening: Opening };
@@ -67,7 +69,7 @@ export async function sendFilm(draft: Draft, make: 'preview' | 'film', filmId: s
   });
 }
 /** Copies a scene's styling, so that changing one thing never loses the rest. */
-const styling = ({ cut = false, heading = '', stamp = '', note = '', circle = null, extras = [] }: Styling): Required<Styling> => ({ cut, heading, stamp, note, circle, extras });
+const styling = ({ cut = false, heading = '', stamp = '', note = '', circle = null, extras = [], quote = null }: Styling): Required<Styling> => ({ cut, heading, stamp, note, circle, extras, quote });
 const round = (n: number) => Math.round(n * 1000) / 1000;
 
 export type SavedDesign = { look?: LookName | null; opening?: Opening; headline?: string; length?: number | null; music: Exclude<Music, 'none'> | null; captions: boolean; keep_sound: boolean; scenes: ({ key: string; kind: 'clip' | 'photo'; start: number; seconds: number; fill?: boolean; focus?: number; lines: { voice: string; text: string }[] } & Styling)[] };

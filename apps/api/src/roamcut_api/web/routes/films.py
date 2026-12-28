@@ -78,6 +78,7 @@ async def make(body: FilmRequest, person: PersonDep, services: ServicesDep) -> d
         if any(line.voice not in known for scene in design.scenes for line in scene.lines):
             raise HTTPException(422, "Choose a voice for every line")
     await check_files(design.keys(), person, services)
+    await _check_quotes(design, person, services)
     seconds = estimate(design)
     details = {
         "owner": person.id,
@@ -91,6 +92,30 @@ async def make(body: FilmRequest, person: PersonDep, services: ServicesDep) -> d
     # Run by the server, because the length above must be one that it worked out itself.
     film = await services.supabase.rpc(None, "queue_film", details)
     return {"id": film, "seconds": seconds}
+
+
+async def _check_quotes(design: Design, person: PersonDep, services: Services) -> None:
+    """Only allow paragraphs that we copied from a source for this person ourselves."""
+    wanted = [scene.quote.model_dump() for scene in design.scenes if scene.quote]
+    if not wanted:
+        return
+    rows = await services.supabase.read(
+        person,
+        "directions",
+        owner_id=f"eq.{person.id}",
+        status="eq.READY",
+        select="answer",
+        order="created_at.desc",
+        limit="60",
+    )
+    ours = [
+        scene["quote"]
+        for row in rows
+        for scene in row["answer"]["design"]["scenes"]
+        if scene.get("quote")
+    ]
+    if any(quote not in ours for quote in wanted):
+        raise HTTPException(422, "Quotes can be removed, but not changed")
 
 
 async def check_files(keys: set[str], person: PersonDep, services: Services) -> None:

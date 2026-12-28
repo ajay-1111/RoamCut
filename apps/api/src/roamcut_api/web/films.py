@@ -15,6 +15,7 @@ from roamcut_api.core.films import (
     SHAPES,
     SPARE,
     Design,
+    QuoteDesign,
     SceneDesign,
     caption_times,
     join_lines,
@@ -29,6 +30,7 @@ from roamcut_api.providers.ports import (
     FilmPort,
     FindSubject,
     Made,
+    Quote,
     Shot,
     Spoken,
     VoicePort,
@@ -113,6 +115,7 @@ async def _make(services: Services, film: dict[str, Any]) -> Made:
             extras=tuple(extras),
             stamp=scene.stamp if can_caption(scene.stamp) else "",
             note=scene.note if can_caption(scene.note) else "",
+            quote=_quote(scene.quote) if design.look else None,
         )
         shots.append(shot)
         total += shot.seconds
@@ -144,6 +147,13 @@ async def _make(services: Services, film: dict[str, Any]) -> Made:
         return await maker.make(plan, services.read_file, subject)
 
     return await services.registry.run("film", work)
+
+
+def _quote(quote: QuoteDesign | None) -> Quote | None:
+    """Pass on a paragraph, unless the font lacks one of its letters."""
+    if not quote or not can_caption(" ".join(quote.model_dump().values())):
+        return None
+    return Quote(**quote.model_dump())
 
 
 def find_subject(services: Services) -> FindSubject | None:

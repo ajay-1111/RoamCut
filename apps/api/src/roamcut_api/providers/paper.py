@@ -16,6 +16,7 @@ from fontTools.ttLib import TTFont  # type: ignore[import-untyped]
 from PIL import Image, ImageDraw, ImageFont
 
 from roamcut_api.core.looks import Colour, Look
+from roamcut_api.providers.ports import Quote
 
 FONTS = Path(__file__).parent.parent / "assets" / "fonts"
 PLAIN = FONTS.parent / "InstrumentSans_600SemiBold.ttf"
@@ -516,6 +517,114 @@ def typed(text: str, size: int, look: Look, across: int, seed: int) -> Sprite:
     if look.frame == "torn":
         return cut(whole, _torn_mask(wide, high, size * 0.05, seed, 2))
     return cut(whole, np.full((high, wide), 255, np.uint8))
+
+
+@dataclass
+class Cutting:
+    """A paragraph on paper, and the boxes that a highlighter runs along."""
+
+    sprite: Sprite
+    boxes: list[tuple[int, int, int, int]]
+    ink: Colour
+
+    def marked(self, part: float) -> Sprite:
+        """The paper with the highlighter some of the way along."""
+        left = sum(x1 - x0 for x0, _, x1, _ in self.boxes) * min(max(part, 0), 1)
+        if left <= 0:
+            return self.sprite
+        art = self.sprite.art.copy()
+        for x0, y0, x1, y1 in self.boxes:
+            reach = min(x1 - x0, left)
+            if reach <= 1:
+                break
+            left -= reach
+            high = y1 - y0
+            # A felt tip never starts or stops quite straight.
+            slope = high * 0.14
+            shape = np.array(
+                [
+                    [x0 - slope, y0],
+                    [x0 + reach + slope, y0 + 2],
+                    [x0 + reach, y1],
+                    [x0 - slope / 2, y1 - 2],
+                ]
+            )
+            mask = np.zeros(art.shape[:2], np.uint8)
+            fine = np.round(shape * 32).astype(np.int32)[:, None]
+            cv2.fillPoly(mask, [fine], 255, cv2.LINE_AA, 5)
+            top, foot = max(y0 - 4, 0), min(y1 + 4, art.shape[0])
+            tone = np.full_like(art[top:foot], self.ink)
+            inked = cv2.multiply(art[top:foot], tone, scale=1 / 255)
+            art[top:foot] = _over(art[top:foot], inked, mask[top:foot])
+        return Sprite(art, self.sprite.mask, self.sprite.shade)
+
+
+def cutting(quote: Quote, wide: int, most: int, look: Look, seed: int) -> Cutting:
+    """Set a paragraph as it might look on a page, in clear type, and tear it out."""
+    dark, soft = (24, 22, 24), (120, 116, 112)
+    size = int(wide * 0.052)
+    while True:
+        pad, small = int(size * 1.15), int(size * 0.66)
+        room = wide - pad * 2
+        step = int(size * 1.42)
+        title = textwrap.wrap(quote.title, max(int(room / (size * 0.62)), 10))[:2]
+        head = pad + int(small * 1.7) + len(title) * int(size * 1.25) + int(size * 0.9)
+        words = [(w, soft) for w in quote.before.split()]
+        first = len(words)
+        words += [(w, dark) for w in quote.text.split()]
+        last = len(words)
+        words += [(w, soft) for w in quote.after.split()]
+        rows: list[list[tuple[int, float, float]]] = [[]]
+        x, gap = 0.0, measure("PTSerif-Regular", size, " ")
+        for n, (text, _) in enumerate(words):
+            length = measure("PTSerif-Regular", size, text)
+            if rows[-1] and x + length > room:
+                rows.append([])
+                x = 0.0
+            rows[-1].append((n, x, length))
+            x += length + gap
+        high = head + step * len(rows) + pad
+        if high <= most or size <= 14:
+            break
+        size = int(size * 0.95)
+    sheet = _fibres(wide, high, (250, 247, 239), 2.2, seed)
+    page = Image.fromarray(sheet)
+    pen = ImageDraw.Draw(page)
+    at = pad
+    pen.text((pad, at), quote.publisher, font=font("PTSerif-Bold", small), fill=look.accent)
+    at += int(small * 1.7)
+    for row in title:
+        pen.text((pad, at), row, font=font("PTSerif-Bold", size), fill=dark)
+        at += int(size * 1.25)
+    pen.line(
+        (pad, at + size * 0.28, wide - pad, at + size * 0.28),
+        fill=(170, 164, 156),
+        width=max(size // 18, 1),
+    )
+    marked = _find_words([w for w, _ in words[first:last]], quote.highlight.split(), first)
+    boxes = []
+    for r, line in enumerate(rows):
+        y = head + r * step
+        for n, x, _ in line:
+            text, ink = words[n]
+            pen.text((pad + x, y), text, font=font("PTSerif-Regular", size), fill=ink)
+        hit = [(x, x + length) for n, x, length in line if n in marked]
+        if hit:
+            left, right = int(pad + hit[0][0] - size * 0.12), int(pad + hit[-1][1] + size * 0.12)
+            boxes.append((left, int(y + size * 0.02), right, int(y + size * 1.26)))
+    tone = tuple(int(c * 0.54 + 255 * 0.46) for c in look.accent)
+    whole = cut(np.array(page), _torn_mask(wide, high, wide * 0.006, seed + 70, 2))
+    return Cutting(whole, boxes, (tone[0], tone[1], tone[2]))
+
+
+def _find_words(words: list[str], wanted: list[str], first: int) -> set[int]:
+    """Find a run of words inside a longer run, ignoring punctuation at the ends."""
+    plain = [w.strip(".,;:!?()[]\"'“”‘’") for w in words]
+    aim = [w.strip(".,;:!?()[]\"'“”‘’") for w in wanted]
+    for at in range(len(plain) - len(aim) + 1):
+        if plain[at : at + len(aim)] == aim:
+            return set(range(first + at, first + at + len(aim)))
+    return set()
 
 
 @lru_cache(maxsize=4096)

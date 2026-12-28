@@ -195,13 +195,18 @@ async def test_a_busy_library_hands_over_to_the_other() -> None:
     }
 
     def handler(request: httpx.Request) -> httpx.Response:
-        if "wiki" in request.url.host:
-            return httpx.Response(200, json={"error": {"code": "too-busy"}})
+        if "openverse" not in request.url.host:
+            code = 200 if "wiki" in request.url.host else 503
+            return httpx.Response(code, json={"error": {"code": "too-busy"}})
         assert request.url.params["license"] == "cc0,pdm,by"
         return httpx.Response(200, json={"results": [row, {**row, "license": "by-nc"}]})
 
     registry = Registry(httpx.AsyncClient(transport=httpx.MockTransport(handler)), env={})
-    [found] = await registry.run("pictures", lambda library: library.find("Eye", 5))
+
+    async def find(library: Any) -> list[Any]:
+        return [] if library.owns("https://images.metmuseum.org/") else await library.find("Eye", 5)
+
+    [found] = [p for part in await registry.gather("pictures", find) for p in part]
     assert (found.credit, found.small_url[-6:]) == ("Al, CC BY 2.0, Flickr", "_w.jpg")
     with pytest.raises(ProviderUnavailable):
         await registry.run("facts", lambda source: source.article("Eye"))
@@ -214,6 +219,9 @@ class World:
         self.photo = photo
         self.answers = [answer()]
         self.asked: list[str] = []
+        self.scout = {"articles": ["London Eye"], "pictures": ["London Eye night"], "studies": []}
+        self.problems: list[dict[str, str]] = []
+        self.checked = 0
         self.job: dict[str, Any] | None = None
         self.calls: list[tuple[str, Any]] = []
         self.stored: dict[str, bytes] = {}
@@ -238,8 +246,29 @@ class World:
             replies: dict[str, Any] = {"rpc/queue_direction": "d1", "rpc/directions_left": 3}
             return httpx.Response(200, json=replies.get(name, [{}]))
         if host == "generativelanguage.googleapis.com":
-            self.asked.append(json.loads(request.content)["contents"][0]["parts"][0]["text"])
-            text = json.dumps(self.answers.pop(0) if len(self.answers) > 1 else self.answers[0])
+            sent = json.loads(request.content)
+            job = sent["system_instruction"]["parts"][0]["text"]
+            if "plan the research" in job:
+                text = json.dumps(self.scout)
+            elif "picture editor" in job:
+                tray = json.loads(sent["contents"][0]["parts"][0]["text"])["pictures"]
+                looked = [
+                    {
+                        "number": p["number"],
+                        "shows": "The Eye",
+                        "score": 9,
+                        "focus": 0.4,
+                        "cut": True,
+                    }
+                    for p in tray
+                ]
+                text = json.dumps({"pictures": looked})
+            elif "check a film script" in job:
+                self.checked += 1
+                text = json.dumps({"problems": self.problems})
+            else:
+                self.asked.append(sent["contents"][0]["parts"][0]["text"])
+                text = json.dumps(self.answers.pop(0) if len(self.answers) > 1 else self.answers[0])
             reply = {"candidates": [{"content": {"parts": [{"text": text}]}}]}
             return httpx.Response(200, json=reply)
         if host == "en.wikipedia.org" and "images" in str(request.url):
@@ -250,6 +279,8 @@ class World:
             return httpx.Response(200, json={"query": {"pages": [page]}})
         if host == "commons.wikimedia.org":
             return httpx.Response(200, json={"query": {}})
+        if host not in ("r2.r2.cloudflarestorage.com",) and "wikimedia" not in host:
+            return httpx.Response(503)
         if host == "r2.r2.cloudflarestorage.com" and request.method == "PUT":
             self.stored[path.split("roamcut-private/")[1]] = request.content
             return httpx.Response(200)
@@ -268,6 +299,8 @@ def photo(tmp_path: Path) -> bytes:
 @needs_ffmpeg
 async def test_a_brief_becomes_a_film_with_a_thumbnail(photo: bytes) -> None:
     world = World(photo)
+    # Every library sends the same photo here, so only one of them is kept.
+    world.answers[0]["scenes"][1]["picture"] = 1
     wrong = copy.deepcopy(world.answers[0])
     wrong["scenes"][0]["lines"][0]["say"] = "It is 999 metres tall."
     world.answers.insert(0, wrong)
@@ -287,7 +320,8 @@ async def test_a_brief_becomes_a_film_with_a_thumbnail(photo: bytes) -> None:
     assert world.stored[plan["thumbnail_key"]].startswith(b"\xff\xd8\xff")
     saved = {row["key"]: row["credit"] for name, row in world.calls if name == "files"}
     assert saved[keys[0]] == plan["credits"][0], "the credit is kept with the picture"
-    assert sum(name == "ai_calls" for name, _ in world.calls) == 2
+    assert world.checked == 1, "a second model reads the script once it holds up"
+    assert sum(name == "ai_calls" for name, _ in world.calls) == 5
 
 
 @pytest.mark.anyio
@@ -296,7 +330,7 @@ async def test_a_photo_alone_is_enough(photo: bytes) -> None:
     world = World(photo)
     plan = answer()
     plan["scenes"] = plan["scenes"][:1]
-    world.answers = [{"places": ["London Eye"]}, plan]
+    world.answers = [plan]
     own = {"places": [], "uploads": [{"key": "photo/mine.jpg", "kind": "photo"}]}
     world.job = {
         "id": "d1",
@@ -307,14 +341,15 @@ async def test_a_photo_alone_is_enough(photo: bytes) -> None:
     async with app.router.lifespan_context(app):
         await direct_next(app.state.services)
     sent = world.calls[-1][1]
-    assert (sent["trouble"], world.asked[0]) == (None, "The pictures are attached.")
+    assert sent["trouble"] is None
     assert sent["answer"]["design"]["scenes"][0]["key"] == "photo/mine.jpg"
     assert sent["answer"]["sources"], "the place it shows was recognised and read about"
 
 
 @pytest.mark.anyio
-async def test_a_director_that_will_not_stick_to_facts_is_stopped() -> None:
-    world = World()
+@needs_ffmpeg
+async def test_a_director_that_will_not_stick_to_facts_is_stopped(photo: bytes) -> None:
+    world = World(photo)
     world.answers[0]["scenes"][0]["lines"][0]["say"] = "It is 999 metres tall."
     world.job = {"id": "d1", "owner_id": "user", "brief": brief().model_dump()}
     app = create_app(ENV, httpx.MockTransport(world))
@@ -356,3 +391,120 @@ async def test_thumbnails_and_awkward_photos(photo: bytes) -> None:
         assert (await maker.cover(photo, shot, 720, 1280)).startswith(b"\xff\xd8\xff")
     with pytest.raises(ProviderRejected):
         await registry.build("video", "ffmpeg").look(b"not a picture", True)
+
+
+@pytest.mark.anyio
+@needs_ffmpeg
+async def test_last_doubts_are_shown_to_the_maker(photo: bytes) -> None:
+    world = World(photo)
+    world.answers[0]["scenes"][1]["picture"] = 1
+    world.problems = [{"line": "Room for 1600.", "why": "It has seats, not standing room."}]
+    world.job = {"id": "d1", "owner_id": "user", "brief": brief().model_dump()}
+    app = create_app(ENV, httpx.MockTransport(world))
+    async with app.router.lifespan_context(app):
+        await direct_next(app.state.services)
+    sent = world.calls[-1][1]
+    assert (sent["trouble"], len(world.asked), world.checked) == (None, 3, 3)
+    assert "standing room" in world.asked[1]
+    assert "standing room" in sent["answer"]["doubts"][0]
+
+
+def test_quotes_are_copied_exactly_and_only_where_allowed() -> None:
+    text = (
+        "== History ==\nIt opened in 2000. It was meant to stand for “five years” only. It stayed."
+    )
+    sources = [Fact("Eye", text, "https://w.test", publisher="Wikipedia"), Fact("Study", text, "x")]
+    good = answer()
+    quote = {
+        "source": 1,
+        "words": 'It was meant to stand for "five years" only.',
+        "highlight": "five",
+    }
+    good["scenes"][0] |= {"quote": quote, "sources": [1]}
+    for scene in good["scenes"]:
+        scene["lines"] = [{"who": 0, "say": "It stayed.", "sources": [1]}]
+    made = read_answer(good, brief(), sources, SHOWN).design.scenes[0].quote
+    assert made is not None
+    assert (made.publisher, made.after) == ("Wikipedia", "It stayed.")
+    for change, trouble in (
+        ({"words": "It was meant to stand for ten years only."}, "not copied exactly"),
+        ({"highlight": "ten"}, "not part of"),
+        ({"source": 2}, "may not be quoted"),
+    ):
+        good["scenes"][0]["quote"] = {**quote, **change}
+        with pytest.raises(Problem, match=trouble):
+            read_answer(good, brief(), sources, SHOWN)
+
+
+@pytest.mark.anyio
+async def test_claude_and_whoever_has_a_key() -> None:
+    seen: list[dict[str, Any]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.host == "api.anthropic.com"
+        assert request.headers["x-api-key"] == "secret"
+        seen.append(json.loads(request.content))
+        words = [{"type": "thinking", "thinking": "Hm"}, {"type": "text", "text": '{"a": ["b"]}'}]
+        usage = {"input_tokens": 1000, "output_tokens": 100}
+        return httpx.Response(200, json={"content": words, "usage": usage})
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    registry = Registry(client, env={"ANTHROPIC_API_KEY": "secret"})
+    words = {"type": "ARRAY", "items": {"type": "STRING"}}
+    shape = {"type": "OBJECT", "required": ["a"], "properties": {"a": words}}
+    for job in ("scout", "picture_editor", "director", "fact_checker"):
+        assert registry.is_ready(job), "one key is enough for the whole team"
+        written = await registry.run(job, lambda ai: ai.write("Do it", "facts", shape, [b"x"]))
+        assert written.data == {"a": ["b"]}
+    sent = seen[2]
+    assert (sent["model"], written.cost_micros) == ("claude-sonnet-5-6", 150)
+    schema = sent["output_config"]["format"]["schema"]
+    assert schema["additionalProperties"] is False
+    assert schema["properties"]["a"] == {"type": "array", "items": {"type": "string"}}
+    assert not Registry(client, env={}).is_ready("director")
+
+
+@pytest.mark.anyio
+async def test_museums_and_research() -> None:
+    abstract = {word: [n] for n, word in enumerate(f"word{i}" for i in range(80))}
+    work = {
+        "doi": "https://doi.org/1",
+        "display_name": "On bridges",
+        "publication_year": 2020,
+        "authorships": [{"institutions": [{"display_name": "University of York"}]}],
+        "primary_location": {"license": "cc-by"},
+        "abstract_inverted_index": abstract,
+    }
+    closed = {**work, "doi": "https://doi.org/2", "primary_location": {"license": "cc-by-nc"}}
+    photo = {
+        "photographer": "Bo",
+        "width": 6000,
+        "height": 4000,
+        "src": {
+            "original": "https://images.pexels.com/1.jpeg",
+            "medium": "https://images.pexels.com/2",
+        },
+    }
+    nasa = {"href": "http://images-assets.nasa.gov/a~orig.jpg", "width": 5000, "height": 4000}
+    space = {
+        "data": [{"title": "Earth", "nasa_id": "a"}],
+        "links": [nasa, {"href": "https://images-assets.nasa.gov/a~small.jpg"}],
+    }
+    replies = {
+        "api.openalex.org": {"results": [work, closed]},
+        "api.pexels.com": {"photos": [photo]},
+        "images-api.nasa.gov": {"collection": {"items": [space]}},
+    }
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json=replies[request.url.host])
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    registry = Registry(client, env={"PEXELS_API_KEY": "p"})
+    open_one, closed_one = await registry.build("studies", "openalex").find("London: Bridge!", 3)
+    assert open_one.publisher == "University of York, 2020"
+    assert closed_one.publisher == "", "its facts may be used, but not its paragraphs"
+    [found] = await registry.build("pictures", "pexels").find("London", 3)
+    assert (found.credit, found.width) == ("Bo, Pexels", 6000)
+    [earth] = await registry.build("pictures", "nasa").find("Earth", 3)
+    assert earth.url.startswith("https://"), "never fetched over an open connection"
