@@ -1,5 +1,5 @@
 // RoamCut. Author: Ajay Reddy Gopu
-import type { FilmFormat, LookName } from '@roamcut/shared';
+import type { FilmFormat, LookName, MoodName } from '@roamcut/shared';
 import type { IconName } from '@/components/icon';
 import { api, type Result } from './api';
 import type { SavedDesign, Scene } from './films';
@@ -12,7 +12,7 @@ export type Answer = {
   title: string; format: FilmFormat; hooks: string[]; covers: string[]; cover_scene: number; thumbnail_key: string;
   design: SavedDesign; post: string; tip: string; sources: { title: string; url: string }[]; credits: string[]; doubts?: string[];
 };
-export type Brief = { kind: string; format: FilmFormat; seconds: number; places: string[]; notes: string; find_pictures: boolean; voices: string[]; look: LookName | null; find_studies: boolean };
+export type Brief = { kind: string; format: FilmFormat; seconds: number; places: string[]; notes: string; find_pictures: boolean; voices: string[]; look: LookName | null; mood: MoodName | null; find_studies: boolean };
 
 export const kindIcons: Record<string, IconName> = {
   history: 'clock', facts: 'star', story: 'people', promotion: 'store', guide: 'map', day: 'camera',

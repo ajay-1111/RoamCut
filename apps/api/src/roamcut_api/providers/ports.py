@@ -445,8 +445,8 @@ class VoicePort(Provider, Protocol):
     def voices(self) -> list[Voice]:
         """List every voice on offer."""
 
-    async def speak(self, voice: str, text: str) -> Spoken:
-        """Read some words aloud as a WAV recording."""
+    async def speak(self, voice: str, text: str, direction: str = "") -> Spoken:
+        """Read some words aloud as a WAV recording. `direction` says how, as to an actor."""
 
 
 class AiPort(Provider, Protocol):

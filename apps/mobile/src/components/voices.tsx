@@ -11,13 +11,14 @@ import { font, Notice, Pill, tap } from './ui';
 
 export type VoiceList = { languages: { code: string; name: string }[]; voices: Voice[] };
 
-/** Chooses one voice: pick a language, listen, then tap the one that fits. */
-export function VoicePicker({ list, value, onChange }: { list: VoiceList; value: string; onChange: (voice: string) => void }) {
+/** Chooses one voice: pick a language, listen, then tap the one that fits. `auto` offers to choose for them. */
+export function VoicePicker({ list, value, auto, onChange }: { list: VoiceList; auto?: boolean; value: string; onChange: (voice: string) => void }) {
   const chosen = list.voices.find((v) => v.id === value);
-  const [language, setLanguage] = useState(chosen?.language ?? list.languages[0]?.code ?? '');
+  const [language, setLanguage] = useState(chosen?.language ?? value.split(':')[1] ?? list.languages[0]?.code ?? '');
   const [playing, setPlaying] = useState('');
   const [problem, setProblem] = useState('');
   const player = useVideoPlayer(null);
+  const ours = value.startsWith('auto:');
 
   /** Plays a short sentence in that voice. */
   async function listen(voice: Voice) {
@@ -39,10 +40,15 @@ export function VoicePicker({ list, value, onChange }: { list: VoiceList; value:
   return (
     <View style={{ gap: 12 }}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-        {list.languages.map((l) => <Pill key={l.code} small kind={l.code === language ? 'chosen' : 'quiet'} label={l.name} onPress={() => setLanguage(l.code)} />)}
+        {list.languages.map((l) => <Pill key={l.code} small kind={l.code === language ? 'chosen' : 'quiet'} label={l.name} onPress={() => { setLanguage(l.code); if (ours) onChange(`auto:${l.code}`); }} />)}
       </ScrollView>
       {problem ? <Notice error text={problem} /> : null}
       <View accessibilityRole="radiogroup" style={styles.grid}>
+        {auto && (
+          <Pressable accessibilityRole="radio" accessibilityState={{ checked: ours }} aria-checked={ours} accessibilityLabel="Choose for me, whoever suits the mood" onPress={() => { tap(); onChange(`auto:${language}`); }} style={[styles.voice, styles.words, { flexBasis: '100%', flexDirection: 'column', alignItems: 'flex-start' }, ours && styles.on]}>
+            <Text style={styles.name}>Choose for me</Text><Text style={styles.about}>Whoever suits the mood</Text>
+          </Pressable>
+        )}
         {list.voices.filter((v) => v.language === language).map((v) => {
           const on = v.id === value;
           return (

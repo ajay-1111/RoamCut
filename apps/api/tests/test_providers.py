@@ -291,7 +291,8 @@ async def test_google_voices() -> None:
     reg = registry(handler)
     voices = reg.build("voice", "google").voices()
     assert len({v.id for v in voices}) == len(voices) == 80
-    spoken = await reg.run("voice", lambda p: p.speak("te-IN-Chirp3-HD-Kore", "నమస్కారం"))
+    plain = reg.build("voice", "google")
+    spoken = await plain.speak("te-IN-Chirp3-HD-Kore", "నమస్కారం")
     assert (spoken.audio, spoken.cost_micros) == (b"RIFF", 8 * 30)
     assert sent[0]["voice"] == {"languageCode": "te-IN", "name": "te-IN-Chirp3-HD-Kore"}
     with pytest.raises(ProviderRejected):

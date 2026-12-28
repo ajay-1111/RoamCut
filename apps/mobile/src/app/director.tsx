@@ -1,6 +1,6 @@
 // RoamCut. Author: Ajay Reddy Gopu
 import type { Tables } from '@roamcut/database';
-import { palette, planNames, sayLength, type FilmFormat, type LookName } from '@roamcut/shared';
+import { palette, planNames, sayLength, type FilmFormat, type LookName, type MoodName } from '@roamcut/shared';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useEffect, useState } from 'react';
@@ -8,6 +8,7 @@ import { Image, Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import { Art } from '@/components/art';
 import { Icon } from '@/components/icon';
 import { LookPicker } from '@/components/looks';
+import { MoodPicker } from '@/components/moods';
 import { ThumbnailMaker } from '@/components/thumbnail';
 import { Body, card, Choices, Field, font, Notice, Panel, Pill, Rise, Row, Screen, Switch, tap, Title } from '@/components/ui';
 import { VoicePicker, type VoiceList } from '@/components/voices';
@@ -41,6 +42,7 @@ export default function Director() {
   const [own, setOwn] = useState<Scene[]>([]);
   const [find, setFind] = useState(true);
   const [look, setLook] = useState<LookName | null>(null);
+  const [mood, setMood] = useState<MoodName | null>(null);
   const [studies, setStudies] = useState(true);
   const [cast, setCast] = useState<string[]>([]);
   const [picking, setPicking] = useState(0);
@@ -57,7 +59,7 @@ export default function Director() {
       else setProblem(choices.message);
       if (list.ok) {
         setVoices(list.data);
-        setCast((now) => (now.length || !list.data.voices[0] ? now : [list.data.voices[0].id]));
+        setCast((now) => (now.length || !list.data.languages[0] ? now : [`auto:${list.data.languages[0].code}`]));
       }
       setLeft(mine.data?.[0] ?? null);
       setPast(made.data ?? []);
@@ -89,18 +91,17 @@ export default function Director() {
   const named = places.split(/[,\n]/).map((p) => p.trim()).filter((p) => p.length > 1).slice(0, 6);
   const missing = !kind ? 'Choose a type of film first.' : !named.length && !own.length ? 'Name a place, or add your own pictures.' : '';
 
-  /** Sets how many voices there are, giving each new one a different voice. */
+  /** Sets how many voices there are. New ones are chosen to suit the mood. */
   function setCount(count: number) {
-    const language = voices.voices.find((v) => v.id === cast[0])?.language ?? voices.languages[0]?.code;
-    const pool = voices.voices.filter((v) => v.language === language).map((v) => v.id);
-    setCast(Array.from({ length: count }, (_, i) => cast[i] ?? pool[(i * 4 + (i > 1 ? 1 : 0)) % pool.length]!));
+    const language = voices.voices.find((v) => v.id === cast[0])?.language ?? cast[0]?.split(':')[1] ?? voices.languages[0]?.code;
+    setCast(Array.from({ length: count }, (_, i) => cast[i] ?? `auto:${language}`));
     setPicking(0);
   }
 
   /** Sends the brief, then waits for the plan. */
   async function plan() {
     setProblem('');
-    const answer = await askDirector({ kind, format, seconds, places: named, notes: notes.trim(), find_pictures: find, voices: cast, look, find_studies: studies }, own, setStep);
+    const answer = await askDirector({ kind, format, seconds, places: named, notes: notes.trim(), find_pictures: find, voices: cast, look, mood, find_studies: studies }, own, setStep);
     setStep('');
     if (!answer.ok) return setProblem(answer.message);
     const { data } = await supabase.from('directions').select('*').eq('id', answer.data.id).maybeSingle();
@@ -147,6 +148,11 @@ export default function Director() {
         <LookPicker value={look} none={{ name: 'Choose for me', about: 'Whatever suits your subject' }} onChange={setLook} />
       </Rise>
 
+      <Rise order={2} style={{ gap: 10 }}>
+        <Title small>Mood</Title>
+        <MoodPicker value={mood} none={{ name: 'Choose for me', about: 'We match the words, voice and music to your subject' }} onChange={setMood} />
+      </Rise>
+
       <Rise order={2} style={{ gap: 12 }}>
         <Title small>Where or what?</Title>
         <Field label="Places or things, with commas between them" placeholder="London Bridge, London Eye" maxLength={400} value={places} onChangeText={setPlaces} />
@@ -182,7 +188,7 @@ export default function Director() {
           <Title small>Voices</Title>
           <Choices options={VOICES} value={String(cast.length) as (typeof VOICES)[number]['value']} onChange={(n) => setCount(Number(n))} />
           {cast.length > 1 && <Choices options={cast.map((_, i) => ({ value: String(i), label: `Voice ${i + 1}` }))} value={String(picking)} onChange={(n) => setPicking(Number(n))} />}
-          {cast.length > 0 && <VoicePicker key={picking} list={voices} value={cast[picking] ?? ''} onChange={(voice) => setCast((now) => now.map((v, i) => (i === picking ? voice : v)))} />}
+          {cast.length > 0 && <VoicePicker auto key={picking} list={voices} value={cast[picking] ?? ''} onChange={(voice) => setCast((now) => now.map((v, i) => (i === picking ? voice : v)))} />}
         </Rise>
       )}
 

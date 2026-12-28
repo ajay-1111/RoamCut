@@ -14,7 +14,9 @@ RATE = 44_100
 BARS = 4
 STEPS = 16  # A bar is sixteen steps long.
 
-type Style = Literal["calm", "bright", "punchy", "pulse"]
+type Style = Literal[
+    "calm", "bright", "punchy", "pulse", "epic", "news", "tender", "mystery", "hope", "festive"
+]  # fmt: skip
 
 
 @dataclass(frozen=True)
@@ -48,6 +50,36 @@ PATTERNS: dict[Style, Pattern] = {
     "pulse": Pattern(
         96, (0,), (), (2, 6, 10, 14), ((45, 52, 57), (45, 52, 57), (41, 48, 53), (43, 50, 55)),
         (0, 2, 4, 6, 8, 10, 12, 14), 0.75, 0.7,
+    ),
+    # Slow war drums under long low chords.
+    "epic": Pattern(
+        76, (0, 3, 6, 8, 11, 14), (8,), (),
+        ((38, 45, 50), (34, 41, 46), (41, 48, 53), (36, 43, 48)),
+        (), 1.0, 0.9,
+    ),
+    # A ticking figure that never settles.
+    "news": Pattern(
+        112, (0, 8), (), (0, 2, 4, 6, 8, 10, 12, 14),
+        ((50, 57, 62), (50, 57, 62), (48, 55, 60), (46, 53, 58)),
+        (0, 1, 3, 4, 6, 8, 9, 11, 12, 14), 0.3, 0.55,
+    ),
+    # Slow broken chords, like a piano in the next room.
+    "tender": Pattern(
+        66, (), (), (), ((53, 57, 64), (48, 55, 64), (50, 57, 65), (46, 53, 62)),
+        (0, 2, 4, 6, 8, 10, 12), 0.55, 0.22,
+    ),
+    "mystery": Pattern(
+        70, (0,), (), (7, 15), ((45, 51, 57), (44, 50, 56), (45, 51, 57), (43, 49, 55)),
+        (3, 11), 0.95, 0.5,
+    ),
+    "hope": Pattern(
+        92, (0, 10), (), (4, 12), ((53, 57, 60), (55, 59, 62), (57, 60, 64), (60, 64, 67)),
+        (0, 2, 5, 8, 10, 13), 0.6, 0.4,
+    ),
+    "festive": Pattern(
+        120, (0, 4, 8, 12), (4, 12), (2, 3, 6, 10, 11, 14),
+        ((62, 66, 69), (67, 71, 74), (69, 73, 76), (62, 66, 69)), (0, 3, 4, 7, 8, 11, 12, 15),
+        0.2, 0.5,
     ),
 }  # fmt: skip
 

@@ -233,4 +233,4 @@ async def test_a_voice_that_runs_too_long_costs_the_owner_nothing(world: World) 
     assert (name, sent["made_key"]) == ("rpc/finish_film", None)
     assert sent["trouble"] == "The voices make it 30 seconds long. Shorten the script."
     costs = [row for name, row in world.calls if name == "ai_calls"]
-    assert [(c["kind"], c["cost_micros"]) for c in costs] == [("voice", 900)]
+    assert [(c["kind"], c["cost_micros"]) for c in costs] == [("voice", 7500)]
