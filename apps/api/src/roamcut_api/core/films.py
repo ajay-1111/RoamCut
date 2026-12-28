@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from roamcut_api.core.beats import Style
 from roamcut_api.core.looks import LookName
+from roamcut_api.core.moods import MOODS, MoodName
 from roamcut_api.providers.ports import Words
 
 type Opening = Literal["slam", "flash", "drop"]
@@ -98,6 +99,8 @@ class Design(BaseModel):
     # The style it is made in, and how it opens. Without a style, pictures simply fill the frame.
     look: LookName | None = None
     opening: Opening = "slam"
+    # How it feels, which directs the voices.
+    mood: MoodName | None = None
 
     @model_validator(mode="after")
     def _photos_start_at_zero(self) -> "Design":
@@ -133,8 +136,9 @@ def scene_length(shown: float, spoken: float) -> float:
 def estimate(design: Design) -> float:
     """Work out roughly how long a film will be, before its voices exist."""
     total = 0.0
+    letters_a_second = LETTERS_A_SECOND * (MOODS[design.mood].pace if design.mood else 1)
     for scene in design.scenes:
-        spoken = sum(letters_said(line.text) / LETTERS_A_SECOND for line in scene.lines)
+        spoken = sum(letters_said(line.text) / letters_a_second for line in scene.lines)
         if scene.lines:
             spoken += LEAD + GAP * (len(scene.lines) - 1)
         total += scene_length(scene.seconds, spoken)

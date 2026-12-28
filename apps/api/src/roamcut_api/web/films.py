@@ -22,6 +22,7 @@ from roamcut_api.core.films import (
     scene_length,
     slack,
 )
+from roamcut_api.core.moods import MOODS
 from roamcut_api.providers.ffmpeg import FONT
 from roamcut_api.providers.ports import (
     CutoutPort,
@@ -187,7 +188,10 @@ async def _shot(
     services: Services, owner: str, scene: SceneDesign, design: Design, across: int
 ) -> Shot:
     """Record a scene's lines and work out how long it lasts."""
-    recordings = [await _speak(services, owner, line.voice, line.text) for line in scene.lines]
+    direction = MOODS[design.mood].act if design.mood else ""
+    recordings = [
+        await _speak(services, owner, line.voice, line.text, direction) for line in scene.lines
+    ]
     speech = join_lines(recordings)
     captions: list[Words] = []
     if speech and design.captions:
@@ -210,9 +214,9 @@ async def _shot(
     )
 
 
-async def _speak(services: Services, owner: str, voice: str, text: str) -> bytes:
+async def _speak(services: Services, owner: str, voice: str, text: str, direction: str) -> bytes:
     """Record one line, or reuse it: changing one line must not pay for all the others."""
-    name = hashlib.sha256(f"{owner}\n{voice}\n{text}".encode()).hexdigest()
+    name = hashlib.sha256(f"{owner}\n{voice}\n{direction}\n{text}".encode()).hexdigest()
     key = f"voice/{name}.wav"
     if await services.supabase.read(None, "files", key=f"eq.{key}", select="key"):
         try:
@@ -221,7 +225,7 @@ async def _speak(services: Services, owner: str, voice: str, text: str) -> bytes
             log.warning("A saved voice had gone, so it is recorded again")
 
     async def record(reader: VoicePort) -> Spoken:
-        return await reader.speak(voice, text)
+        return await reader.speak(voice, text, direction)
 
     spoken: Spoken = await services.registry.run("voice", record)
     cost = Written({}, voice, input_tokens=spoken.letters, cost_micros=spoken.cost_micros)

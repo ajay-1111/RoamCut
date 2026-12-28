@@ -29,6 +29,7 @@ For travellers, and for small, medium and big content creators: find the spot, f
 | **A research team** | A scout plans the search, a picture editor picks the sharpest photos, a writer tells the story and a separate checker reads it against its sources. Gemini and Claude both work here, and one key is enough |
 | **Real sources on screen** | Paragraphs from Wikipedia and open university research appear as torn paper, copied word for word, with a highlighter that follows the voice |
 | **Six styles** | Documentary paper cut-outs joined by red thread, romance, funny, travel, science and cinema. Subjects are cut out of real photos, headings and stamps land with the voice, and thumbnails are 4K |
+| **Eighteen moods** | Bold history, a news desk, true crime, romance, promotion, comedy, sport and more. A mood sets the writing, the way the voice acts, the music and the pace together, and is chosen to suit the subject |
 | **Reels and vlogs** | Join clips and photos into a 1-minute reel or a 7-minute vlog. Google voices read your script, one narrator or a whole cast, in 10 languages |
 | **Live map** | See clips that vanish after 12 hours and passes from places nearby. Posts start anonymous and 30 minutes late |
 | **Creators** | Keep scripts and clips in a studio, share a media kit with checked YouTube and Instagram numbers, apply for paid deals, and check a contract for costly clauses |

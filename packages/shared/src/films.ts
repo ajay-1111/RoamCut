@@ -12,6 +12,28 @@ export const looks = {
   cinema: { name: 'Cinema', about: 'Full-screen pictures with quiet, elegant titles' },
 } as const;
 export type LookName = keyof typeof looks;
+/** How a film can feel. Each one sets the words, the voice, the music and the speed. A test compares them with core/moods.py. */
+export const moods = {
+  bold_history: { name: 'Bold history', about: 'True history, battles, disasters, empires, survival' },
+  news: { name: 'News desk', about: 'News, scandals, court cases, politics, money, public controversy' },
+  true_crime: { name: 'True crime', about: 'Crimes, trials, disappearances, investigations' },
+  mystery: { name: 'Mystery', about: 'Legends, ghosts, unsolved questions, hidden places' },
+  romance: { name: 'Romance', about: 'Love, weddings, couples, proposals, love stories, places for two' },
+  promotion: { name: 'Promotion', about: 'Shops, cafes, hotels, tours, products, services, launches' },
+  luxury: { name: 'Luxury', about: 'High-end hotels, property, jewellery, fashion, fine dining' },
+  comedy: { name: 'Comedy', about: 'Jokes, fails, pets, awkward moments, silly facts' },
+  wonder: { name: 'Wonder', about: 'Science, space, nature, animals, inventions, how things work' },
+  adventure: { name: 'Adventure', about: 'Road trips, hikes, extreme sports, city breaks, travel days' },
+  calm: { name: 'Calm', about: 'Slow travel, beaches, sunsets, wellness, yoga, rain, sleep' },
+  tribute: { name: 'Tribute', about: 'Remembrance, loss, veterans, farewells, anniversaries of tragedies' },
+  motivation: { name: 'Motivation', about: 'Fitness, study, business, comebacks, self-belief' },
+  delicious: { name: 'Delicious', about: 'Food, drinks, street food, recipes, restaurants' },
+  teacher: { name: 'Friendly teacher', about: 'Tips, how-to, guides, study notes, travel advice, money saving' },
+  celebration: { name: 'Celebration', about: 'Festivals, birthdays, Diwali, Christmas, Eid, parties, wins' },
+  sport: { name: 'Match day', about: 'Sport, races, finals, records, fan films' },
+  storytime: { name: 'Storytime', about: 'Children’s stories, fables, family memories, animals with feelings' },
+} as const;
+export type MoodName = keyof typeof moods;
 export type Tier = 'FREE' | 'TRIP_PASS' | 'STARTER' | 'CREATOR' | 'STUDIO';
 export type Plan = {
   monthly_minor?: number; yearly_minor?: number; price_minor?: number; days?: number;

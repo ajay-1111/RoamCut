@@ -63,6 +63,8 @@ async def plan(body: Brief, person: PersonDep, services: ServicesDep) -> dict[st
             raise HTTPException(503, "Voices are not switched on yet")
         reader = voice_reader(services)
         known = {voice.id: voice.language for voice in reader.voices()}
+        # "auto:en-GB" leaves the choice to us, once the mood of the film is known.
+        known |= {f"auto:{code}": code for code in reader.languages}
         if any(voice not in known for voice in body.voices):
             raise HTTPException(422, "Choose a voice for every speaker")
         # The script has to be in the language that the voices speak.

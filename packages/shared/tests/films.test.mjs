@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { looks, pace, planPoints, sayLength, sceneLength, shareScript } from '../src/index.ts';
+import { looks, moods, pace, planPoints, sayLength, sceneLength, shareScript } from '../src/index.ts';
 
 test('the phone and the API time speech the same way', () => {
   const python = readFileSync(new URL('../../../apps/api/src/roamcut_api/core/films.py', import.meta.url), 'utf8');
@@ -41,4 +41,11 @@ test('the styles match the ones the server can make', () => {
   const python = readFileSync(new URL('../../../apps/api/src/roamcut_api/core/looks.py', import.meta.url), 'utf8');
   const made = [...python.matchAll(/^ {4}"(\w+)": Look\(\s+"([^"]+)",\s+"([^"]+)",/gm)].map(([, id, name, about]) => [id, { name, about }]);
   assert.deepEqual(Object.fromEntries(made), looks);
+});
+
+test('moods match the server', () => {
+  const python = readFileSync(new URL('../../../apps/api/src/roamcut_api/core/moods.py', import.meta.url), 'utf8');
+  const made = [...python.matchAll(/^ {4}"(\w+)": Mood\(\n {8}"([^"]+)"/gm)].map((m) => [m[1], m[2]]);
+  assert.equal(made.length, 18);
+  assert.deepEqual(made, Object.entries(moods).map(([id, mood]) => [id, mood.name]));
 });

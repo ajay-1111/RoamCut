@@ -7,6 +7,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Art } from '@/components/art';
 import { Clip } from '@/components/clip';
 import { LookPicker } from '@/components/looks';
+import { MoodPicker } from '@/components/moods';
 import { SceneCard } from '@/components/scene-card';
 import { Thumbnail } from '@/components/thumbnail';
 import { Body, card, Choices, Field, font, Notice, Panel, Pill, Rise, Screen, Switch, tap, Title } from '@/components/ui';
@@ -21,11 +22,11 @@ import { supabase } from '@/lib/supabase';
 
 const FORMATS = [{ value: 'REEL', label: 'Reel, tall' }, { value: 'VLOG', label: 'Vlog, wide' }] as const;
 const VOICES = [{ value: 'none', label: 'No voice' }, { value: 'one', label: 'One voice' }, { value: 'story', label: 'Several' }] as const;
-const MUSIC = [{ value: 'none', label: 'None' }, { value: 'calm', label: 'Calm' }, { value: 'bright', label: 'Bright' }, { value: 'punchy', label: 'Punchy' }, { value: 'pulse', label: 'Story' }] as const;
+const MUSIC = [{ value: 'none', label: 'None' }, { value: 'calm', label: 'Calm' }, { value: 'bright', label: 'Bright' }, { value: 'punchy', label: 'Punchy' }, { value: 'pulse', label: 'Story' }, { value: 'epic', label: 'Epic' }, { value: 'news', label: 'News' }, { value: 'tender', label: 'Tender' }, { value: 'mystery', label: 'Mystery' }, { value: 'hope', label: 'Hopeful' }, { value: 'festive', label: 'Festive' }] as const;
 const MOST_SCENES = 60;
 const MOST_SPEAKERS = 4;
 const CHECK_MS = 3000;
-const EMPTY: Draft = { title: '', format: 'REEL', scenes: [], cast: [], music: 'none', captions: true, sound: true, headline: '', look: null, opening: 'slam' };
+const EMPTY: Draft = { title: '', format: 'REEL', scenes: [], cast: [], music: 'none', captions: true, sound: true, headline: '', look: null, opening: 'slam', mood: null };
 type Film = Tables<'films'>;
 type Script = { id: string; title: string | null; ai_script: unknown };
 
@@ -266,6 +267,13 @@ export default function FilmMaker() {
               })}
             </View>
           )}
+        </Rise>
+      )}
+
+      {speaking && (
+        <Rise order={2} style={{ gap: 10 }}>
+          <Title small>How it is read</Title>
+          <MoodPicker value={draft.mood} none={{ name: 'Natural', about: 'Everyday reading, with no special tone' }} onChange={(mood) => change({ mood })} />
         </Rise>
       )}
 
