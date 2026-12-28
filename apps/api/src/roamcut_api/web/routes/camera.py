@@ -3,7 +3,7 @@
 
 import asyncio
 from datetime import date
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
@@ -39,6 +39,15 @@ class UploadRequest(BaseModel):
     """What the phone wants to upload."""
 
     kind: Literal["clip", "photo", "wardrobe"]
+
+
+class BackRequest(BaseModel):
+    """Files that were deleted here because the phone has them."""
+
+    keys: list[Annotated[str, Field(pattern=r"^(clip|photo)/[0-9a-f]{32}\.[a-z0-9]{3,4}$")]] = (
+        Field(min_length=1, max_length=200)
+    )
+    sent: bool = False
 
 
 class CutRequest(BaseModel):
@@ -122,11 +131,42 @@ async def upload(body: UploadRequest, person: PersonDep, services: ServicesDep) 
 @router.get("/v1/files")
 async def file_link(key: str, person: PersonDep, services: ServicesDep) -> dict[str, str]:
     """Open one of your own files."""
-    if not await services.supabase.read(
-        person, "files", key=f"eq.{key}", owner_id=f"eq.{person.id}", select="key"
-    ):
+    rows = await services.supabase.read(
+        person, "files", key=f"eq.{key}", owner_id=f"eq.{person.id}", select="key,on_phone_at"
+    )
+    if not rows:
         raise HTTPException(404, "We could not find that file")
+    if rows[0].get("on_phone_at"):
+        raise HTTPException(410, "That is only on the phone that saved it")
     return {"url": await services.link(key)}
+
+
+@router.post("/v1/files/back")
+async def back(body: BackRequest, person: PersonDep, services: ServicesDep) -> list[dict[str, str]]:
+    """Say which files the phone has to lend us again, with a place to send each one.
+
+    Once they have been sent, the phone asks again with `sent` and the list is empty."""
+    rows = await services.supabase.read(
+        person,
+        "files",
+        key=f"in.({','.join(body.keys)})",
+        owner_id=f"eq.{person.id}",
+        on_phone_at="not.is.null",
+        select="key",
+    )
+    if body.sent:
+        for row in rows:
+            found = f"eq.{row['key']}"
+            await services.supabase.change(None, "files", {"on_phone_at": None}, key=found)
+        return []
+
+    async def sign(key: str) -> dict[str, str]:
+        async def place(files: FilesPort) -> str:
+            return await files.upload_url(key, 900)
+
+        return {"key": key, "url": await services.registry.run("files", place)}
+
+    return [await sign(row["key"]) for row in rows]
 
 
 @router.post("/v1/clips/edit")

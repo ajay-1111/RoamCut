@@ -3,6 +3,7 @@
 
 from datetime import date
 from typing import Any
+from uuid import UUID
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
@@ -32,6 +33,15 @@ class CoverRequest(BaseModel):
     extras: list[ExtraDesign] = Field(default=[], max_length=2)
 
 
+class EditRequest(BaseModel):
+    """What the maker wants changed, in their own words."""
+
+    wish: str = Field(min_length=2, max_length=600)
+    seconds: int | None = Field(default=None, ge=10, le=420)
+    # Search for new pictures too, instead of choosing from those already found.
+    new_pictures: bool = False
+
+
 @router.get("/v1/directions")
 async def options(person: PersonDep, services: ServicesDep) -> dict[str, Any]:
     """List the types of film, and say how many plans are left this month."""
@@ -41,6 +51,8 @@ async def options(person: PersonDep, services: ServicesDep) -> dict[str, Any]:
     return {
         "ready": services.registry.is_ready("director"),
         "left": left,
+        # -1 means as many as they like.
+        "edits_left": await services.supabase.rpc(person, "edits_left"),
         "kinds": kinds,
         "looks": looks,
     }
@@ -73,6 +85,35 @@ async def plan(body: Brief, person: PersonDep, services: ServicesDep) -> dict[st
         await check_files({upload.key for upload in body.uploads}, person, services)
     details = {"owner": person.id, "wanted": body.model_dump()}
     return {"id": await services.supabase.rpc(None, "queue_direction", details)}
+
+
+@router.post("/v1/directions/{direction_id}/edits", status_code=202)
+async def edit(
+    direction_id: UUID, body: EditRequest, person: PersonDep, services: ServicesDep
+) -> dict[str, Any]:
+    """Queue a change to a planned film. The database decides whether the plan covers it."""
+    await check_age(person, services)
+    if not services.registry.is_ready("director"):
+        raise HTTPException(503, "The film director is not switched on yet")
+    rows = await services.supabase.read(
+        person, "directions", id=f"eq.{direction_id}", owner_id=f"eq.{person.id}", select="brief"
+    )
+    if not rows:
+        raise HTTPException(404, "We could not find that film")
+    brief = Brief.model_validate(rows[0]["brief"])
+    if brief.uploads:
+        await check_files({upload.key for upload in brief.uploads}, person, services)
+    # Where somebody stood is only for the first search.
+    brief.here = None
+    brief.find_pictures = body.new_pictures
+    brief.seconds = body.seconds or brief.seconds
+    details = {
+        "owner": person.id,
+        "source": str(direction_id),
+        "wanted": brief.model_dump(),
+        "wish": body.wish,
+    }
+    return {"id": await services.supabase.rpc(None, "queue_edit", details)}
 
 
 @router.post("/v1/thumbnails")

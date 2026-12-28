@@ -17,6 +17,7 @@ import { VoicePicker, type VoiceList } from '@/components/voices';
 import { api } from '@/lib/api';
 import { chooseScenes, filmLength, longestFilm, openFilm, sendFilm, type Allowance, type Draft, type Scene } from '@/lib/films';
 import { withHook, type Answer } from '@/lib/director';
+import { addToPhotos, find, hasFolder, keepFilm, onPhone } from '@/lib/folder';
 import { shareClip } from '@/lib/media';
 import { useSession } from '@/lib/session';
 import { useSettings } from '@/lib/settings';
@@ -47,6 +48,7 @@ export default function FilmMaker() {
   const [picking, setPicking] = useState(0);
   const [words, setWords] = useState('');
   const [step, setStep] = useState('');
+  const [saved, setSaved] = useState<'saving' | 'yes' | 'no'>('saving');
   const [editing, setEditing] = useState(true);
   const [notice, setNotice] = useState<{ text: string; error?: boolean } | null>(null);
 
@@ -76,7 +78,7 @@ export default function FilmMaker() {
       }
       if (!id) return;
       const { data } = await supabase.from('films').select('*').eq('id', id).maybeSingle();
-      if (!data) return setNotice({ text: 'That film has gone. Films are kept for 30 days.', error: true });
+      if (!data) return setNotice({ text: 'That film has gone from our servers. If you saved it, it is in your studio.', error: true });
       setFilm(data);
       setEditing(false);
       setDraft(await openFilm(data, found.voices));
@@ -103,11 +105,23 @@ export default function FilmMaker() {
   const key = film?.status === 'READY' ? (film.preview ? film.preview_key : film.film_key) : null;
   useEffect(() => {
     if (!key) return;
-    void api<{ url: string }>('GET', `/v1/files?key=${encodeURIComponent(key)}`).then((answer) => {
-      if (answer.ok) setLink({ key, url: answer.data.url });
+    void find(key).then((answer) => {
+      if (answer.ok) setLink({ key, url: answer.data });
       else setNotice({ text: answer.message, error: true });
     });
   }, [key]);
+
+  // A finished film moves to this phone, and then our copies are deleted.
+  useEffect(() => {
+    if (!hasFolder || !film || film.preview || !film.film_key || film.status !== 'READY') return;
+    const mine = film.film_key;
+    setSaved('saving');
+    void keepFilm(film).then((kept) => {
+      setSaved(kept ? 'yes' : 'no');
+      const here = onPhone(mine);
+      if (here) setLink({ key: mine, url: here });
+    });
+  }, [film]);
 
   const { scenes, cast, format } = draft;
   const mode = cast.length === 0 ? 'none' : cast.length === 1 ? 'one' : 'story';
@@ -169,7 +183,7 @@ export default function FilmMaker() {
   async function send(make: 'preview' | 'film') {
     setNotice(null);
     setOpen('');
-    const answer = await sendFilm(draft, make, film?.id ?? null, setStep, (scene, uploaded) => changeScene(scene, { key: uploaded }));
+    const answer = await sendFilm(draft, make, film?.id ?? null, film?.direction_id ?? plan ?? null, setStep, (scene, uploaded) => changeScene(scene, { key: uploaded }));
     setStep('');
     if (!answer.ok) return setNotice({ text: `${answer.message.replace(/\.$/, '')}.`, error: true });
     const { data } = await supabase.from('films').select('*').eq('id', answer.data.id).maybeSingle();
@@ -182,6 +196,22 @@ export default function FilmMaker() {
     try { await shareClip(link!.url); } catch { setNotice({ text: 'We could not open that film. Try again.', error: true }); }
   }
 
+  /** Adds the film to the phone's photos, asking first. */
+  async function toPhotos() {
+    const added = await addToPhotos(link!.url);
+    setNotice(added ? { text: 'It is in your photos.' } : { text: 'We could not add it. Allow RoamCut to add photos in Settings, or use Share.', error: true });
+  }
+
+  /** On the web nothing can be saved for people, so they say when we may delete our copy. */
+  async function letGo() {
+    const answer = await api('POST', `/v1/films/${film!.id}/kept`);
+    if (!answer.ok) return setNotice({ text: answer.message, error: true });
+    router.replace('/studio');
+  }
+
+  const kept = hasFolder
+    ? { saving: 'Saving it to the RoamCut folder on this phone.', yes: 'It is in the RoamCut folder on this phone, and we have deleted our copies.', no: `We could not save it to this phone, so we keep it for ${plans?.keep_days ?? 7} days.` }[saved]
+    : `Kept here for ${plans?.keep_days ?? 7} days, so download it.`;
   const allowance = left && (
     <Text style={styles.left}>{`${planNames[left.tier]}: ${inPlan} ${reel ? 'reel' : 'vlog'}${inPlan === 1 ? '' : 's'} left${inPlan ? `, up to ${sayLength((reel ? left.reel_seconds : left.vlog_seconds))}` : ''}${spare ? `, plus ${spare} extra` : ''}.`}</Text>
   );
@@ -202,17 +232,20 @@ export default function FilmMaker() {
         ) : (
           <Rise style={{ gap: 14 }}>
             <Clip uri={link!.url} muted={false} style={{ alignSelf: 'center', aspectRatio: film.format === 'REEL' ? 9 / 16 : 16 / 9, maxWidth: '100%', ...(film.format === 'REEL' ? { height: 460 } : { width: '100%' }) }} />
-            <Body>{film.preview ? `The first ${plans?.preview_seconds ?? 10} seconds, in a smaller size.` : `${sayLength(Math.round(Number(film.seconds)))}. Kept here for ${plans?.keep_days ?? 30} days, so save it to your phone.${film.retakes < (plans?.retakes ?? 0) ? ` You can change it ${plans!.retakes - film.retakes} more time${plans!.retakes - film.retakes === 1 ? '' : 's'} for free.` : ''}`}</Body>
+            <Body>{film.preview ? `The first ${plans?.preview_seconds ?? 10} seconds, in a smaller size.` : `${sayLength(Math.round(Number(film.seconds)))}. ${kept}${film.retakes < (plans?.retakes ?? 0) ? ` You can change it ${plans!.retakes - film.retakes} more time${plans!.retakes - film.retakes === 1 ? '' : 's'} for free.` : ''}`}</Body>
           </Rise>
         )}
         {!busy && (
           <Rise order={1} style={{ gap: 12, marginTop: 'auto' }}>
             {ready && film.preview && <Pill kind="main" disabled={!!step} label={step || 'Make the whole film'} onPress={() => void send('film')} />}
-            {ready && !film.preview && <Pill kind="main" label="Share or save to this phone" onPress={() => void share()} />}
+            {ready && !film.preview && <Pill kind="main" label={hasFolder ? 'Share it' : 'Download it'} onPress={() => void share()} />}
+            {ready && !film.preview && hasFolder && <Pill label="Add it to my photos" onPress={() => void toPhotos()} />}
+            {ready && film.direction_id && <Pill kind="solid" label="Change it in words" onPress={() => router.push(`/director?id=${film.direction_id}&film=${film.id}`)} />}
             {ready && !film.preview && draft.scenes[0] && <Thumbnail format={film.format} draft={draft} />}
             {ready && !film.preview && speaking && <Body>Say that it was made with AI where Instagram, YouTube or TikTok asks.</Body>}
             {ready && <AiNotice about={film.title} />}
-            <Pill label="Change it" onPress={() => { setEditing(true); setNotice(null); }} />
+            <Pill label="Change it by hand" onPress={() => { setEditing(true); setNotice(null); }} />
+            {ready && !film.preview && !hasFolder && <Pill kind="outline" label="I have it, delete your copy" onPress={() => void letGo()} />}
             <Pill kind="outline" label="Back to my studio" onPress={() => router.replace('/studio')} />
           </Rise>
         )}

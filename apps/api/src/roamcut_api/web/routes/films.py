@@ -10,7 +10,8 @@ from pydantic import BaseModel, Field
 
 from roamcut_api.core.films import Design, Format, Title, estimate
 from roamcut_api.providers.ports import Spoken, VoicePort
-from roamcut_api.web.services import PersonDep, Services, ServicesDep
+from roamcut_api.shared.errors import ProviderError
+from roamcut_api.web.services import PersonDep, Services, ServicesDep, log
 
 router = APIRouter(tags=["films"])
 
@@ -19,6 +20,8 @@ class FilmRequest(BaseModel):
     """A film to make, or a change to one."""
 
     film_id: UUID | None = None
+    # The plan it was made from, so that it can be changed in words later.
+    direction_id: UUID | None = None
     title: Title
     format: Format
     design: Design
@@ -91,7 +94,33 @@ async def make(body: FilmRequest, person: PersonDep, services: ServicesDep) -> d
     }
     # Run by the server, because the length above must be one that it worked out itself.
     film = await services.supabase.rpc(None, "queue_film", details)
+    if body.direction_id:
+        mine = await services.supabase.read(
+            person,
+            "directions",
+            id=f"eq.{body.direction_id}",
+            owner_id=f"eq.{person.id}",
+            select="id",
+        )
+        if mine:
+            source = {"direction_id": str(body.direction_id)}
+            await services.supabase.change(None, "films", source, id=f"eq.{film}")
     return {"id": film, "seconds": seconds}
+
+
+@router.post("/v1/films/{film_id}/kept")
+async def kept(film_id: UUID, person: PersonDep, services: ServicesDep) -> dict[str, int]:
+    """Delete our copies of a film and its pictures, once its owner's phone has them."""
+    keys = await services.supabase.rpc(
+        None, "keep_on_phone", {"owner": person.id, "film": str(film_id)}
+    )
+    for key in keys:
+        try:
+            await services.erase_file(key)
+        except ProviderError as error:
+            # Housekeeping deletes it within days, whatever happens here.
+            log.warning("A file will be deleted later: %s", error)
+    return {"deleted": len(keys)}
 
 
 async def _check_quotes(design: Design, person: PersonDep, services: Services) -> None:
@@ -125,10 +154,12 @@ async def check_files(keys: set[str], person: PersonDep, services: Services) -> 
         "files",
         owner_id=f"eq.{person.id}",
         kind="in.(clip,photo)",
-        select="key",
+        select="key,on_phone_at",
         order="created_at.desc",
         limit="1000",
     )
+    if any(row.get("on_phone_at") for row in rows if row["key"] in keys):
+        raise HTTPException(409, "The pictures are on the phone that made this. Open it there")
     if not keys <= {row["key"] for row in rows}:
         raise HTTPException(404, "One of the clips has gone. Add it again")
 

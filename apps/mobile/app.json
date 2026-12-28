@@ -8,7 +8,11 @@
     "userInterfaceStyle": "light",
     "ios": {
       "bundleIdentifier": "app.roamcut.mobile",
-      "supportsTablet": false
+      "supportsTablet": false,
+      "infoPlist": {
+        "UIFileSharingEnabled": true,
+        "LSSupportsOpeningDocumentsInPlace": true
+      }
     },
     "android": {
       "package": "app.roamcut.mobile"
@@ -34,6 +38,14 @@
         "expo-image-picker",
         {
           "photosPermission": "RoamCut opens only the photos and clips you choose, to make your films."
+        }
+      ],
+      [
+        "expo-media-library",
+        {
+          "photosPermission": false,
+          "savePhotosPermission": "RoamCut adds your finished films to your photos when you ask.",
+          "granularPermissions": []
         }
       ],
       "expo-notifications",

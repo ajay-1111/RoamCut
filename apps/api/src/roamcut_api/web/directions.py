@@ -3,7 +3,7 @@
 
 import asyncio
 import json
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass, replace
 from itertools import zip_longest
 from typing import Any
 
@@ -20,6 +20,7 @@ from roamcut_api.core.directions import (
     Here,
     Problem,
     Shown,
+    ask_for_change,
     read_answer,
     spoken_claims,
     write_request,
@@ -60,21 +61,27 @@ async def direct_next(services: Services) -> bool:
     if not waiting:
         return False
     [job] = waiting
-    result, trouble = None, None
+    result, found, trouble = None, None, None
+    brief = Brief.model_validate(job["brief"])
     try:
-        result = await _direct(services, job["owner_id"], Brief.model_validate(job["brief"]))
+        work = _change(services, job, brief) if job.get("wish") else _direct(services, job, brief)
+        result, found = await work
     except ProviderRejected as error:
         trouble = f"{str(error).rstrip('.')}."
     except Exception as error:
         log.exception("Direction %s failed: %s", job["id"], type(error).__name__)
         trouble = OUR_FAULT
-    done = {"direction": job["id"], "answer": result, "trouble": trouble}
+    done = {"direction": job["id"], "answer": result, "trouble": trouble, "research": found}
     await services.supabase.rpc(None, "finish_direction", done)
     return True
 
 
-async def _direct(services: Services, owner: str, brief: Brief) -> dict[str, Any]:
+type Done = tuple[dict[str, Any], dict[str, Any]]
+
+
+async def _direct(services: Services, job: dict[str, Any], brief: Brief) -> Done:
     """Go from a brief to a film that is ready to make."""
+    owner = job["owner_id"]
     shown = [await _look(services, upload.key, upload.kind == "photo") for upload in brief.uploads]
     search = await _scout(services, owner, brief, shown)
     facts, found = await asyncio.gather(
@@ -86,7 +93,87 @@ async def _direct(services: Services, owner: str, brief: Brief) -> dict[str, Any
         raise ProviderRejected(
             "We found no free pictures of that. Add your own, or try the name of a landmark"
         )
-    plan, doubts = await _write(services, owner, brief, facts, shown)
+    return await _finish(services, owner, brief, facts, shown)
+
+
+async def _change(services: Services, job: dict[str, Any], brief: Brief) -> Done:
+    """Change a film that is already written, using what was read and seen the first time."""
+    owner, wish = job["owner_id"], job["wish"]
+    rows = await services.supabase.read(
+        None, "direction_research", direction_id=f"eq.{job['edits_of']}", select="found"
+    )
+    if not rows:
+        raise ProviderRejected("That film is too old to change. Write it again")
+    before = rows[0]["found"]
+    facts = [Fact(**fact) for fact in before["facts"]]
+    script = before["script"]
+    # The maker's own words count as a source, and may change the style or the mood.
+    notes = f"{before['notes']}\n{wish}".strip()
+    fresh = brief.model_copy(update={"notes": notes, "look": None, "mood": None})
+    shown, script = await _look_again(services, before["pictures"], script)
+    if brief.find_pictures:
+        search = await _scout(services, owner, fresh, shown)
+        known = {picture.url for picture in shown}
+        new = await _find_pictures(services, owner, fresh, search)
+        shown += [picture for picture in new if picture.url not in known][:MOST_KEPT]
+    if not shown:
+        raise ProviderRejected("The pictures have gone. Write the film again")
+    answer, found = await _finish(services, owner, fresh, facts, shown, wish, script)
+    # The director's reply about the change takes the place of its filming tip.
+    return {**answer, "reply": answer["tip"], "tip": before.get("tip", "")}, found
+
+
+async def _look_again(
+    services: Services, pictures: list[dict[str, Any]], script: dict[str, Any]
+) -> tuple[list[Shown], dict[str, Any]]:
+    """Fetch the pictures again. The rest move up when some have gone."""
+
+    async def one(row: dict[str, Any]) -> Shown | None:
+        about = {**row, "frames": ()}
+        try:
+            if row["key"]:
+                again = await _look(services, row["key"], not row["seconds"])
+                return Shown(**{**about, "frames": again.frames})
+            return Shown(**{**about, "frames": ((0.0, await _fetch(services, row["small"])),)})
+        except ProviderError as error:
+            log.warning("A picture could not be looked at again: %s", error)
+            return None
+
+    looked = [await one(row) for row in pictures]
+    places: dict[int, int] = {}
+    kept: list[Shown] = []
+    for number, picture in enumerate(looked, start=1):
+        if picture:
+            kept.append(picture)
+            places[number] = len(kept)
+    script = json.loads(json.dumps(script))
+    for scene in script.get("scenes") or []:
+        # A number that is not in the list makes the writer choose another picture.
+        scene["picture"] = places.get(scene.get("picture"), 0)
+        scene["extras"] = [
+            {**extra, "picture": places[extra["picture"]]}
+            for extra in scene.get("extras") or []
+            if extra.get("picture") in places
+        ]
+    script["cover_picture"] = places.get(script.get("cover_picture", 1), 1)
+    return kept, script
+
+
+async def _finish(
+    services: Services,
+    owner: str,
+    brief: Brief,
+    facts: list[Fact],
+    shown: list[Shown],
+    wish: str = "",
+    script: dict[str, Any] | None = None,
+) -> Done:
+    """Write the film, keep its pictures and make its thumbnail."""
+    offered = [
+        {name: value for name, value in vars(picture).items() if name != "frames"}
+        for picture in shown
+    ]
+    plan, doubts, written = await _write(services, owner, brief, facts, shown, wish, script)
     credits = await _keep_pictures(services, owner, plan, shown)
     opening = plan.design.scenes[plan.cover_scene]
     thumbnail = await make_cover(
@@ -110,7 +197,14 @@ async def _direct(services: Services, owner: str, brief: Brief) -> dict[str, Any
     if credits:
         post += "\n\nPhotos: " + "; ".join(credits)
     post += f"\n\n{MADE_BY}"
-    return {
+    found = {
+        "facts": [asdict(fact) for fact in facts],
+        "pictures": offered,
+        "notes": brief.notes,
+        "script": written,
+        "tip": plan.tip,
+    }
+    answer = {
         "title": plan.title,
         "format": brief.format,
         "hooks": plan.hooks,
@@ -128,6 +222,7 @@ async def _direct(services: Services, owner: str, brief: Brief) -> dict[str, Any
         # Lines that the fact checker was still unsure about, for the maker to look at.
         "doubts": doubts,
     }
+    return answer, found
 
 
 async def _look(services: Services, key: str, photo: bool) -> Shown:
@@ -248,7 +343,7 @@ async def _find_pictures(
                 kept.append(
                     Shown(
                         about, 0, ((0.0, small),), url=picture.url, credit=picture.credit,
-                        page=picture.page, focus=None,
+                        page=picture.page, small=picture.small_url, focus=None,
                     )
                 )  # fmt: skip
             return kept
@@ -326,26 +421,38 @@ async def _edit(services: Services, owner: str, brief: Brief, pictures: list[Sho
 
 
 async def _write(
-    services: Services, owner: str, brief: Brief, facts: list[Fact], shown: list[Shown]
-) -> tuple[Direction, list[str]]:
-    """Ask for a film, sending back anything that does not hold up. Returns any last doubts."""
+    services: Services,
+    owner: str,
+    brief: Brief,
+    facts: list[Fact],
+    shown: list[Shown],
+    wish: str = "",
+    script: dict[str, Any] | None = None,
+) -> tuple[Direction, list[str], dict[str, Any]]:
+    """Ask for a film, or a change to one, sending back anything that does not hold up.
+
+    Returns the film, any last doubts, and the script as it was written."""
     instructions, material, images = write_request(brief, facts, shown)
+    if script:
+        material += ask_for_change(wish, script)
     asked = material
-    good: tuple[Direction, list[str]] | None = None
-    for _ in range(TRIES):
+    good: tuple[Direction, list[str], dict[str, Any]] | None = None
+    for attempt in range(TRIES):
 
         async def ask(writer: AiPort, asked: str = asked) -> Written:
             return await writer.write(instructions, asked, SCHEMA, images)
 
-        written = await services.registry.run("director", ask)
+        # Small changes go to a cheaper writer first. The best one steps in if that fails.
+        cheap = bool(script) and attempt == 0 and services.registry.is_ready("reviser")
+        written = await services.registry.run("reviser" if cheap else "director", ask)
         await services.record_cost(owner, "direction", written)
         try:
             plan = read_answer(written.data, brief, facts, shown)
             doubts = await _check(services, owner, plan, facts, brief)
             if not doubts:
-                return plan, []
+                return plan, [], written.data
             if good is None or len(doubts) < len(good[1]):
-                good = (plan, doubts)
+                good = (plan, doubts, written.data)
             raise Problem(" ".join(doubts))
         except Problem as problem:
             log.info("The director was asked to try again: %s", problem)

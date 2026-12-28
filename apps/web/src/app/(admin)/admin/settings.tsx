@@ -19,6 +19,7 @@ const FIELDS: Record<string, string> = {
   spot_camera: 'Camera and scripts', vibe_map: 'Live map', split_wallet: 'Bill splitting', wardrobe: 'Outfits', creator_deals: 'Brand deals',
   monthly_minor: 'Price a month, in pence', yearly_minor: 'Price a year, in pence', price_minor: 'Price, in pence', days: 'Lasts, in days',
   reels: 'Reels', reel_seconds: 'Longest reel, seconds', vlogs: 'Vlogs', vlog_seconds: 'Longest vlog, seconds', previews: 'Free previews', height: 'Picture height, 720 or 1080',
+  directions: 'Films written for them', edits: 'Changes in words, -1 for no limit', edits_a_day: 'Most changes in one day',
   preview_seconds: 'Free opening, in seconds', retakes: 'Times one film can be made', keep_days: 'Days to keep films', extra_days: 'Days an extra lasts',
   plans: 'Plans', extras: 'Extras', count: 'How many', seconds: 'Longest, in seconds', format: 'Kind, REEL or VLOG', name: 'Name', FREE: 'Free', TRIP_PASS: 'Trip Pass', STARTER: 'Starter', CREATOR: 'Creator', STUDIO: 'Studio',
   phone_checkout: 'Sell plans inside the phone app', currency: 'Currency',

@@ -224,6 +224,7 @@ class World:
         self.checked = 0
         self.job: dict[str, Any] | None = None
         self.near = ""
+        self.research: dict[str, Any] = {}
         self.calls: list[tuple[str, Any]] = []
         self.stored: dict[str, bytes] = {}
 
@@ -241,10 +242,17 @@ class World:
                 return httpx.Response(200, json=[{"value": value}])
             if name == "files" and request.method == "GET":
                 return httpx.Response(200, json=[{"key": "clip/a.mp4"}])
+            if name == "direction_research":
+                return httpx.Response(200, json=[{"found": self.research}])
             if name == "rpc/claim_direction":
                 return httpx.Response(200, json=[self.job] if self.job else [])
             self.calls.append((name, json.loads(request.content or "null")))
-            replies: dict[str, Any] = {"rpc/queue_direction": "d1", "rpc/directions_left": 3}
+            if name == "directions":
+                return httpx.Response(200, json=[{"brief": brief().model_dump()}])
+            replies: dict[str, Any] = {"rpc/queue_edit": "d2", "rpc/edits_left": 5} | {
+                "rpc/queue_direction": "d1",
+                "rpc/directions_left": 3,
+            }
             return httpx.Response(200, json=replies.get(name, [{}]))
         if host == "generativelanguage.googleapis.com":
             sent = json.loads(request.content)
@@ -514,3 +522,80 @@ async def test_museums_and_research() -> None:
     assert (found.credit, found.width) == ("Bo, Pexels", 6000)
     [earth] = await registry.build("pictures", "nasa").find("Earth", 3)
     assert earth.url.startswith("https://"), "never fetched over an open connection"
+
+
+@pytest.mark.anyio
+@needs_ffmpeg
+async def test_a_film_is_changed_in_words_from_what_was_already_read(photo: bytes) -> None:
+    world = World(photo)
+    world.answers[0]["scenes"][1]["picture"] = 1
+    world.job = {"id": "d1", "owner_id": "user", "brief": brief().model_dump()}
+    app = create_app(ENV, httpx.MockTransport(world))
+    async with app.router.lifespan_context(app):
+        await direct_next(app.state.services)
+        world.research = world.calls[-1][1]["research"]
+        assert "frames" not in world.research["pictures"][0], "no pictures are kept in the database"
+        changed = copy.deepcopy(world.answers[0])
+        changed["title"] = "Shorter"
+        changed["tip"] = "I added the price of 30 pounds."
+        changed["scenes"][0]["lines"][0] |= {"say": "It costs 30 pounds.", "sources": [0]}
+        world.answers = [changed]
+        world.asked.clear()
+        plain = brief(find_pictures=False).model_dump()
+        wish = "Say it costs 30 pounds"
+        world.job = {
+            "id": "d2", "owner_id": "user", "brief": plain, "wish": wish, "edits_of": "d1",
+        }  # fmt: skip
+        await direct_next(app.state.services)
+    assert "asks for this change" in world.asked[0]
+    assert "word for word" in world.asked[0]
+    sent = world.calls[-1][1]
+    assert (sent["trouble"], sent["answer"]["title"]) == (None, "Shorter")
+    assert sent["answer"]["reply"] == "I added the price of 30 pounds."
+    assert sent["research"]["notes"].endswith(wish), "the next change can use it too"
+
+
+def test_changes_are_queued_with_the_same_brief() -> None:
+    world = World()
+    with TestClient(create_app(ENV, httpx.MockTransport(world))) as api:
+        api.headers["Authorization"] = "Bearer user"
+        assert api.get("/v1/directions").json()["edits_left"] == 5
+        path = "/v1/directions/00000000-0000-4000-8000-000000000001/edits"
+        assert api.post(path, json={"wish": "Make it funny", "seconds": 15}).json() == {"id": "d2"}
+        sent = world.calls[-1][1]
+        assert (sent["wish"], sent["wanted"]["seconds"]) == ("Make it funny", 15)
+        assert sent["wanted"]["find_pictures"] is False
+        assert api.post(path, json={"wish": ""}).status_code == 422
+
+
+def test_a_film_moves_to_the_phone_and_can_be_lent_back() -> None:
+    key = f"photo/{'a' * 32}.jpg"
+    calls: list[tuple[str, str]] = []
+
+    def world(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        calls.append((request.method, path))
+        if path == "/auth/v1/user":
+            return httpx.Response(200, json={"id": "user"})
+        if path.endswith("/profiles"):
+            return httpx.Response(200, json=[{"role": "B2C_USER", "birth_date": "1990-01-01"}])
+        if path.endswith("/keep_on_phone"):
+            assert json.loads(request.content)["owner"] == "user"
+            return httpx.Response(200, json=[key, "film/b.mp4"])
+        if path.endswith("/files"):
+            row = {"key": key, "on_phone_at": "2026-12-28T00:00:00Z"}
+            return httpx.Response(200, json=[row])
+        return httpx.Response(200, json=[{"value": {}}])
+
+    with TestClient(create_app(ENV, httpx.MockTransport(world))) as api:
+        api.headers["Authorization"] = "Bearer user"
+        film = "00000000-0000-4000-8000-000000000001"
+        assert api.post(f"/v1/films/{film}/kept").json() == {"deleted": 2}
+        assert sum(method == "DELETE" for method, _ in calls) == 2
+        assert api.get("/v1/files", params={"key": key}).status_code == 410
+        [place] = api.post("/v1/files/back", json={"keys": [key]}).json()
+        assert place["key"] == key
+        assert "X-Amz-Signature" in place["url"]
+        assert api.post("/v1/files/back", json={"keys": [key], "sent": True}).json() == []
+        assert calls[-1][0] == "PATCH"
+        assert api.post("/v1/files/back", json={"keys": ["film/../x"]}).status_code == 422

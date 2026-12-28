@@ -37,7 +37,7 @@ export type MoodName = keyof typeof moods;
 export type Tier = 'FREE' | 'TRIP_PASS' | 'STARTER' | 'CREATOR' | 'STUDIO';
 export type Plan = {
   monthly_minor?: number; yearly_minor?: number; price_minor?: number; days?: number;
-  reels: number; reel_seconds: number; vlogs: number; vlog_seconds: number; previews: number; directions?: number; height: number;
+  reels: number; reel_seconds: number; vlogs: number; vlog_seconds: number; previews: number; directions?: number; edits?: number; height: number;
 };
 export type Extra = { name: string; format: FilmFormat; count: number; seconds: number; price_minor: number };
 /** The `plans.matrix` setting, which decides every price and limit. */
@@ -75,6 +75,7 @@ export function planPoints(plan: Plan): string[] {
   const per = plan.days ? '' : ' a month';
   return [
     ...(plan.directions ? [`${plan.directions} films written for you${per}`] : []),
+    ...(plan.edits ? [plan.edits < 0 ? 'Unlimited changes in words, with fair use' : `${plan.edits} changes in words${per}`] : []),
     `${plan.reels} reels${per}, up to ${sayLength(plan.reel_seconds)} each`,
     plan.vlogs ? `${plan.vlogs} vlog${plan.vlogs > 1 ? 's' : ''}${per}, up to ${sayLength(plan.vlog_seconds)}${plan.vlogs > 1 ? ' each' : ''}` : 'No vlogs',
     `${plan.previews} free previews${per}`,

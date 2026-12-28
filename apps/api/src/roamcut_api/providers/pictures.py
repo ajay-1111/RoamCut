@@ -51,13 +51,18 @@ class _Library:
         """Find nothing, because most libraries do not say where a photo was taken."""
         return []
 
-    async def fetch(self, url: str) -> bytes:
+    async def fetch(self, url: str, moved: bool = False) -> bytes:
         """Download a photo, stopping if it is huge or is not a JPEG."""
         if not self.owns(url):
             raise ProviderRejected("That picture is somewhere we do not use")
         data = bytearray()
         try:
             async with self._client.stream("GET", url) as response:
+                if response.has_redirect_location and not moved:
+                    # Checked again, so a library can only send us to its own addresses.
+                    return await self.fetch(
+                        str(response.url.join(response.headers["location"])), True
+                    )
                 if response.status_code == 429 or response.status_code >= 500:
                     raise ProviderUnavailable(f"The photo library is busy ({response.status_code})")
                 if not response.is_success:

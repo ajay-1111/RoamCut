@@ -98,7 +98,7 @@ test('every public table has RLS on, and only the closed tables have no policy',
     assert.deepEqual(off, []);
     const bare = await q(`select tablename from pg_tables t where schemaname = 'public'
       and not exists (select 1 from pg_policies p where p.schemaname = 'public' and p.tablename = t.tablename)`);
-    assert.deepEqual(bare.map((r) => r.tablename).sort(), ['activity_days', 'blocks', 'campaign_views', 'checkin_reports', 'employee_pii', 'ended_subscriptions', 'family_codes']);
+    assert.deepEqual(bare.map((r) => r.tablename).sort(), ['activity_days', 'blocks', 'campaign_views', 'checkin_reports', 'direction_research', 'employee_pii', 'ended_subscriptions', 'family_codes']);
   }));
 
 test('only the intended functions and tables are open to clients', () =>
@@ -109,7 +109,7 @@ test('only the intended functions and tables are open to clients', () =>
     assert.deepEqual(fns.map((r) => r.proname),
       ['acknowledge_notification', 'agree_to_terms', 'answer_application', 'apply_to_deal', 'bill_share',
         'can_use_location', 'check_second_step', 'claim_pass', 'consume_ai_request', 'create_family_code', 'deliver_deal', 'directions_left',
-        'drop_push_token', 'executive_days', 'executive_now', 'export_my_data', 'film_allowance', 'find_people',
+        'drop_push_token', 'edits_left', 'executive_days', 'executive_now', 'export_my_data', 'film_allowance', 'find_people',
         'get_employee_pii', 'join_family', 'live_checkins', 'live_offers', 'mark_active',
         'mark_notification_read', 'media_kit', 'my_team', 'open_deals', 'partner_applicants', 'partner_report',
         'record_offer_views', 'redeem_pass', 'report_checkin', 'save_push_token', 'set_birth_date', 'set_employee_pii',
@@ -1053,4 +1053,50 @@ test('agreeing during sign-up is remembered', () =>
     assert.equal((await q('select terms_version from public.profiles where id = $1', [person.id]))[0].terms_version, '2026-12-28');
     const [odd] = await q(`insert into auth.users (email, raw_user_meta_data) values ('odd@example.test', '{"terms_version": "x"}') returning id`);
     assert.equal((await q('select terms_version from public.profiles where id = $1', [odd.id]))[0].terms_version, null);
+  }));
+
+test('a plan can be changed as often as the plan allows, from its own sources', () =>
+  scenario(async ({ as, server, q, denied }) => {
+    await server();
+    const [{ id }] = await q(`select public.queue_direction('${U.alice}', '{"kind": "facts"}') as id`);
+    await q('select * from public.claim_direction()');
+    const edit = (n, who = U.alice) => `select public.queue_edit('${who}', '${id}', '{"kind": "facts"}', 'Shorter ${n}') as id`;
+    await denied(edit(0), /could not find/);
+    await q(`select public.finish_direction('${id}', '{"title": "Eye"}', null, '{"facts": []}')`);
+    await denied(edit(0, U.bob), /could not find/);
+    await denied(`select public.queue_edit('${U.alice}', '${id}', '{}', ' ')`, /what to change/);
+    for (let n = 1; n <= 5; n += 1) {
+      const [made] = await q(edit(n));
+      if (n === 1) await denied(edit(9), /still writing/);
+      await q('select * from public.claim_direction()');
+      await q('select public.finish_direction($1, $2, $3)', [made.id, null, null]);
+    }
+    await denied(edit(6), /used all the changes/);
+    await as(U.alice);
+    const left = () => q('select public.edits_left() as edits, public.directions_left() as plans');
+    assert.deepEqual(await left(), [{ edits: 0, plans: 2 }], 'changes and new films are counted apart');
+    await denied('select * from public.direction_research');
+    await server();
+    await q(`update public.profiles set tier = 'STUDIO', tier_expires_at = now() + interval '1 day' where id = '${U.alice}'`);
+    await q(edit(7));
+    await as(U.alice);
+    assert.equal((await left())[0].edits, -1);
+    await denied(edit(8));
+  }));
+
+test('a film kept on the phone is taken off the server, and only by its owner', () =>
+  scenario(async ({ server, q, denied }) => {
+    await server();
+    for (const [key, kind] of [['p1', 'photo'], ['p2', 'photo'], ['p3', 'photo'], ['f1', 'film'], ['c1', 'clip']]) await file(q, key, U.alice, kind);
+    await q(`insert into public.content_items (author_id, video_key) values ('${U.alice}', 'c1')`);
+    const design = JSON.stringify({ scenes: [{ key: 'p1', extras: [{ key: 'p2' }] }, { key: 'c1' }] });
+    const add = async (status, preview, using) => (await q(`insert into public.films (owner_id, title, format, design, status, preview, film_key)
+      values ('${U.alice}', 'Eye', 'REEL', $1, '${status}', ${preview}, 'f1') returning id`, [using]))[0].id;
+    const film = await add('READY', false, design);
+    const other = await add('QUEUED', false, JSON.stringify({ scenes: [{ key: 'p2' }] }));
+    await denied(`select public.keep_on_phone('${U.bob}', '${film}')`, /could not find/);
+    await denied(`select public.keep_on_phone('${U.alice}', '${other}')`, /not finished/);
+    const keep = async () => (await q(`select * from public.keep_on_phone('${U.alice}', '${film}') k order by 1`)).map((r) => r.k);
+    assert.deepEqual(await keep(), ['f1', 'p1'], 'nothing that is still needed is deleted');
+    assert.deepEqual(await keep(), []);
   }));

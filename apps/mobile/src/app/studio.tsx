@@ -9,6 +9,7 @@ import { Art } from '@/components/art';
 import { Clip } from '@/components/clip';
 import { card, Body, font, Notice, Panel, Pill, Rise, Row, Screen, Switch, Title } from '@/components/ui';
 import { api } from '@/lib/api';
+import { forgetFilm, keptFilms, onPhone, type KeptFilm } from '@/lib/folder';
 import { shareClip } from '@/lib/media';
 import { useSession } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
@@ -22,6 +23,7 @@ export default function Studio() {
   const { profile, age } = useSession();
   const [items, setItems] = useState<Item[] | null>(null);
   const [films, setFilms] = useState<Tables<'films'>[]>([]);
+  const [kept, setKept] = useState<KeptFilm[]>([]);
   const [open, setOpen] = useState<{ id: string; url?: string } | null>(null);
   const [earned, setEarned] = useState<Record<string, number>>({});
   const [payouts, setPayouts] = useState<{ started: boolean; ready: boolean } | null>(null);
@@ -38,6 +40,7 @@ export default function Studio() {
     if (work.error) setProblem('We could not load your work. Try again.');
     setItems(work.data ?? []);
     setFilms(made.data ?? []);
+    setKept(keptFilms().filter((k) => !made.data?.some((f) => f.id === k.id)));
     const totals: Record<string, number> = {};
     for (const p of paid.data ?? []) totals[p.currency] = (totals[p.currency] ?? 0) + p.amount_minor - p.fee_minor;
     setEarned(totals);
@@ -105,6 +108,23 @@ export default function Studio() {
         <Rise order={2} style={{ gap: 4 }}>
           <Title small>Your films</Title>
           {films.map((f) => <Row key={f.id} icon="play" name={f.title} about={`${f.format === 'REEL' ? 'Reel' : 'Vlog'}, ${FILM[f.status]}${f.preview && f.status === 'READY' ? ' to preview' : ''}`} onPress={() => router.push({ pathname: '/film', params: { id: f.id } })} />)}
+        </Rise>
+      )}
+      {kept.length > 0 && (
+        <Rise order={2} style={{ gap: 4 }}>
+          <Title small>On this phone</Title>
+          {kept.map((f) => (
+            <View key={f.id}>
+              <Row icon="film" name={f.title} about="In your RoamCut folder" onPress={() => setOpen(open?.id === f.id ? null : { id: f.id })} />
+              {open?.id === f.id && (
+                <View style={styles.open}>
+                  <Clip uri={onPhone(f.key)!} muted={false} style={{ alignSelf: 'center', aspectRatio: f.format === 'REEL' ? 9 / 16 : 16 / 9, ...(f.format === 'REEL' ? { height: 420 } : { width: '100%' }) }} />
+                  <Pill kind="solid" label="Share it" onPress={() => void shareClip(onPhone(f.key)!)} />
+                  <Pill kind="outline" label="Delete it from this phone" onPress={() => { forgetFilm(f); setKept((now) => now.filter((k) => k.id !== f.id)); }} />
+                </View>
+              )}
+            </View>
+          ))}
         </Rise>
       )}
       <Rise order={3} style={{ gap: 4 }}>
